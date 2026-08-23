@@ -6,6 +6,12 @@
 
 ## 项目总览
 
+![Nonlinear NN Agent Operations Console 演示](docs/assets/ui/v4.8.0-operations-demo.gif)
+
+上图展示 Operations Console 的模式切换、Agent Planner 的真实 API 运行态，以及节点、
+控制流和产物流如何随事件推进。录制仅使用最小单轮 DeepSeek Planner 演示；实际结果以
+下文 Evidence Benchmark、运行配置和原始 artifacts 为准，界面动画不作为性能结论。
+
 [编辑系统概览 Draw.io](docs/assets/architecture/nonlinear-agent-executive.drawio) · [编辑工程详细图 Draw.io](docs/assets/architecture/nonlinear-agent-system.drawio) · [打开详细版 SVG](docs/assets/architecture/nonlinear-agent-system.svg)
 
 [![Nonlinear NN Agent 系统概览](docs/assets/architecture/nonlinear-agent-executive.svg)](docs/assets/architecture/nonlinear-agent-executive.svg)
