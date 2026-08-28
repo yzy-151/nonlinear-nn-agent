@@ -1613,28 +1613,16 @@ def _short_ts() -> str:
 
 
 def _load_domain(domain_name: str | None):
-    """Resolve the DomainPlugin for a request.
+    """Resolve a domain through the fail-closed registry.
 
-    Blank/unknown names fall back to the default nonlinear-modeling domain so
-    the planner always receives the full prompt contract (known bests,
-    JSON template, allowed fields, model_type whitelist). Otherwise the LLM
-    free-forms plans and the guard rejects most of them.
+    A blank name retains the historical nonlinear-modeling default. A
+    non-blank unknown name is rejected instead of silently running a different
+    experiment domain.
     """
-    if domain_name == "synthetic":
-        from nonlinear_agent.domains.synthetic_regression import SyntheticRegressionDomain
+    from nonlinear_agent.domains.registry import build_default_domain_registry
 
-        return SyntheticRegressionDomain()
-    if domain_name == "pim-cancellation":
-        from nonlinear_agent.domains.pim_cancellation import PIMCancellationDomain
-
-        return PIMCancellationDomain()
-    if domain_name == "register-config":
-        from nonlinear_agent.domains.register_config import RegisterConfigDomain
-
-        return RegisterConfigDomain()
-    from nonlinear_agent.domains.nonlinear_modeling import NonlinearModelingDomain
-
-    return NonlinearModelingDomain()
+    requested = str(domain_name or "").strip() or "nonlinear-modeling"
+    return build_default_domain_registry().resolve(requested)
 
 
 # ============================================================

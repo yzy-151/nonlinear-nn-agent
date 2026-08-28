@@ -58,6 +58,12 @@ class ServerStreamingTest(unittest.TestCase):
         self.assertIsInstance(_load_domain("nonlinear"), NonlinearModelingDomain)
         self.assertIsInstance(_load_domain("synthetic"), SyntheticRegressionDomain)
 
+    def test_load_domain_rejects_nonblank_unknown_name(self):
+        from nonlinear_agent.server import _load_domain
+
+        with self.assertRaisesRegex(KeyError, "unknown domain"):
+            _load_domain("not-a-real-domain")
+
     def test_encode_sse_event_uses_event_type_and_json_payload(self):
         event = TraceEvent(
             session_id="sse-demo",
