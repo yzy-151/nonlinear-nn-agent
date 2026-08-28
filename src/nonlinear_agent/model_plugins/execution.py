@@ -13,6 +13,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from nonlinear_agent.execution_backends import (
+    ExecutionRequest,
+    ExecutionResult,
+    LocalProcessBackend,
+)
+
 from nonlinear_agent.model_plugins.contracts import (
     ModelDescriptor,
     TrainingRequest,
@@ -31,6 +37,7 @@ def validate_candidate_model_tool(
     manifest_path: Path | str,
     config: dict[str, Any],
     parameter_count_max: int,
+    execution_backend: Any | None = None,
 ) -> dict[str, Any]:
     root = Path(workspace).resolve()
     run_id = f"validate-{uuid.uuid4().hex[:12]}"
@@ -47,6 +54,7 @@ def validate_candidate_model_tool(
         parameter_count_max=parameter_count_max,
         timeout_seconds=60.0,
         action="validate",
+        execution_backend=execution_backend,
     )
     descriptor, validated_hash, parameter_count = _validation_from_payload(payload)
     return {
@@ -55,6 +63,9 @@ def validate_candidate_model_tool(
         "parameter_count": parameter_count,
         "elapsed_seconds": elapsed,
         "runner_returncode": process.returncode,
+        "execution_backend": process.backend,
+        "security_boundary": process.security_boundary,
+        "execution_policy": dict(process.policy),
         "context_summary": (
             f"Candidate {descriptor.name} satisfies the plugin contract "
             f"with {parameter_count} parameters."
@@ -71,6 +82,7 @@ def run_candidate_model_tool(
     parameter_count_max: int,
     seed: int = 42,
     timeout_seconds: float = 300.0,
+    execution_backend: Any | None = None,
 ) -> dict[str, Any]:
     root = Path(workspace).resolve()
     if not _RUN_ID.fullmatch(run_id):
@@ -91,6 +103,7 @@ def run_candidate_model_tool(
         parameter_count_max=parameter_count_max,
         timeout_seconds=timeout_seconds,
         action="train",
+        execution_backend=execution_backend,
     )
     descriptor, validated_hash, parameter_count = _validation_from_payload(payload)
     result = TrainingResult.from_dict(dict(payload.get("result") or {}))
@@ -102,6 +115,9 @@ def run_candidate_model_tool(
         "descriptor_hash": validated_hash,
         "elapsed_seconds": elapsed,
         "runner_returncode": process.returncode,
+        "execution_backend": process.backend,
+        "security_boundary": process.security_boundary,
+        "execution_policy": dict(process.policy),
         "stdout_tail": process.stdout[-1000:],
         "stderr_tail": process.stderr[-1000:],
         "context_summary": (
@@ -118,7 +134,8 @@ def _invoke_candidate_runner(
     parameter_count_max: int,
     timeout_seconds: float,
     action: str,
-) -> tuple[dict[str, Any], float, subprocess.CompletedProcess[str]]:
+    execution_backend: Any | None = None,
+) -> tuple[dict[str, Any], float, ExecutionResult]:
     control_dir = root / "runs" / "candidate-agent" / request.run_id
     control_dir.mkdir(parents=True, exist_ok=True)
     request_file = control_dir / "request.json"
@@ -129,7 +146,7 @@ def _invoke_candidate_runner(
         json.dumps(request_payload, ensure_ascii=False), encoding="utf-8"
     )
     result_file.unlink(missing_ok=True)
-    command = [
+    command = (
         sys.executable,
         "-m",
         "nonlinear_agent.model_plugins.runner",
@@ -143,25 +160,48 @@ def _invoke_candidate_runner(
         result_file.relative_to(root).as_posix(),
         "--action",
         action,
-    ]
-    environment = _scrubbed_environment()
-    source_root = str(Path(__file__).resolve().parents[2])
-    environment["PYTHONPATH"] = os.pathsep.join(
-        item
-        for item in (source_root, environment.get("PYTHONPATH", ""))
-        if item
     )
-    started = time.perf_counter()
-    process = subprocess.run(
-        command,
-        cwd=root,
-        env=environment,
-        text=True,
-        capture_output=True,
-        check=False,
-        timeout=float(timeout_seconds),
+    backend = execution_backend or LocalProcessBackend()
+    if getattr(backend, "security_boundary", False):
+        environment = {"PYTHONPATH": "/workspace/src", "PYTHONUNBUFFERED": "1"}
+    else:
+        environment = _scrubbed_environment()
+        source_root = str(Path(__file__).resolve().parents[2])
+        environment["PYTHONPATH"] = os.pathsep.join(
+            item
+            for item in (source_root, environment.get("PYTHONPATH", ""))
+            if item
+        )
+    output_path = (root / request.output_dir).resolve()
+    output_path.mkdir(parents=True, exist_ok=True)
+    container_command = (
+        "python",
+        "-m",
+        "nonlinear_agent.model_plugins.runner",
+        "--workspace",
+        "/workspace",
+        "--manifest",
+        _relative_inside(root, manifest_path, "manifest_path"),
+        "--request",
+        request_file.relative_to(root).as_posix(),
+        "--result",
+        result_file.relative_to(root).as_posix(),
+        "--action",
+        action,
     )
-    elapsed = time.perf_counter() - started
+    process = backend.run(
+        ExecutionRequest(
+            run_id=request.run_id,
+            command=tuple(command),
+            container_command=container_command,
+            workspace=root,
+            output_dir=output_path,
+            writable_paths=(control_dir, output_path),
+            timeout_seconds=float(timeout_seconds),
+            environment=environment,
+        )
+    )
+    elapsed = process.elapsed_seconds
     if not result_file.is_file():
         raise RuntimeError(
             "candidate runner did not produce a result; "

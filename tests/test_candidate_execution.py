@@ -190,6 +190,8 @@ class CandidateExecutionTest(unittest.TestCase):
         self.assertEqual(result["metrics"]["parameter_count"], 80.0)
         self.assertEqual(len(result["descriptor_hash"]), 64)
         self.assertEqual(len(result["artifacts"]), 2)
+        self.assertEqual(result["execution_backend"], "trusted_local")
+        self.assertFalse(result["security_boundary"])
         for artifact in result["artifacts"]:
             self.assertTrue((self.root / artifact).is_file())
         self.assertNotIn("command", result)

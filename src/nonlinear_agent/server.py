@@ -684,6 +684,7 @@ def _build_default_multi_agent_graph(
     payload: dict[str, Any],
     cancel_check: Any | None = None,
     memory_backend: Any | None = None,
+    process_registry: Any | None = None,
 ) -> Any:
     """Assemble the production DeepSeek multi-agent graph on demand."""
     provider = str(payload.get("provider", "deepseek"))
@@ -703,6 +704,11 @@ def _build_default_multi_agent_graph(
     from nonlinear_agent.supervisor_graph import build_multi_agent_graph
     from nonlinear_agent.writing_agent import WritingAgent
     from nonlinear_agent.priors import load_historical_priors
+    from nonlinear_agent.execution_backends import (
+        DockerExecutionBackend,
+        LocalProcessBackend,
+    )
+    from nonlinear_agent.process_registry import ProcessRegistry
 
     default_model = str(payload.get("model", "deepseek-v4-flash"))
     roles = {
@@ -735,10 +741,24 @@ def _build_default_multi_agent_graph(
     coding_temp_root = (
         Path.home() / "Desktop" / "codex" / "nonlinear-nn-agent" / "coding-worktrees"
     )
+    process_registry = process_registry or ProcessRegistry()
+    backend_name = str(payload.get("execution_backend", "local")).strip().lower()
+    if backend_name == "docker":
+        execution_backend = DockerExecutionBackend(
+            image=str(payload.get("sandbox_image", "nnagent-sandbox:latest")),
+            process_registry=process_registry,
+        )
+    elif backend_name == "local":
+        execution_backend = LocalProcessBackend(process_registry=process_registry)
+    else:
+        raise ValueError("execution_backend must be local or docker")
+    freedom_level = str(payload.get("freedom_level", "model_plugin"))
+    execution_backend.validate_freedom_level(freedom_level)
     coding = CodingAgent(
         repo_root=workspace,
         model_router=router,
         temp_root=coding_temp_root,
+        execution_backend=execution_backend,
     )
     writing = WritingAgent(model_router=router)
     memory_backend = memory_backend or LangGraphMemoryBackend()
@@ -764,6 +784,7 @@ def _build_default_multi_agent_graph(
             repo_root=workspace,
             model_router=router,
             temp_root=coding_temp_root,
+            execution_backend=execution_backend,
         ),
         writing_agent=writing,
         nmse_threshold_db=float(payload.get("nmse_threshold_db", -35.0)),
@@ -1000,6 +1021,9 @@ def create_app(
     root = Path(workspace)
     app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.8.0")
     app.state.approval_controllers = {}
+    from nonlinear_agent.process_registry import ProcessRegistry
+
+    app.state.process_registry = ProcessRegistry()
 
     # v3.6.0: process-local memory inspector backend (LangGraph InMemoryStore).
     # Action-loop runs write through the same MemoryBackend port; this
@@ -1424,6 +1448,7 @@ def create_app(
                     payload,
                     cancel_check=cancel_evt.is_set,
                     memory_backend=memory_backend,
+                    process_registry=app.state.process_registry,
                 )
         except Exception as exc:
             _cancel_events.pop(session_id, None)
@@ -1649,7 +1674,12 @@ def create_app(
         evt = _cancel_events.get(session_id)
         if evt is not None:
             evt.set()
-        return {"status": "cancelling", "session_id": session_id}
+        process_result = app.state.process_registry.cancel(session_id)
+        return {
+            "status": "cancelling",
+            "session_id": session_id,
+            "execution": process_result,
+        }
 
     return app
 

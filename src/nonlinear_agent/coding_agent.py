@@ -385,6 +385,7 @@ class CodingAgent:
         model_router: Any | None = None,
         model_role: str = "coding",
         temp_root: Path | str | None = None,
+        execution_backend: Any | None = None,
     ):
         self._repo = Path(repo_root).resolve()
         self._allowed = {
@@ -394,6 +395,7 @@ class CodingAgent:
         self._model_router = model_router
         self._model_role = model_role
         self._temp_root = Path(temp_root).resolve() if temp_root is not None else None
+        self._execution_backend = execution_backend
         self._worktree: Path | None = None
         self._branch: str | None = None
 
@@ -532,6 +534,7 @@ class CodingAgent:
                     manifest_path=plan.manifest_path,
                     config=task.config,
                     parameter_count_max=task.parameter_count_max,
+                    execution_backend=self._execution_backend,
                 )
                 smoke = run_candidate_model_tool(
                     workspace=worktree,
@@ -546,6 +549,7 @@ class CodingAgent:
                     ),
                     parameter_count_max=task.parameter_count_max,
                     timeout_seconds=task.smoke_timeout_seconds,
+                    execution_backend=self._execution_backend,
                 )
                 attempts.append(
                     _trace_attempt(
