@@ -164,6 +164,62 @@ class ServerStreamingTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_domain_catalog_and_draft_preview_routes(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("FastAPI test client is not installed")
+        from nonlinear_agent.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            baseline = root / "baseline-demo"
+            baseline.mkdir()
+            (baseline / "model.py").write_text("class Model: pass\n", encoding="utf-8")
+            client = TestClient(create_app(root))
+
+            catalog = client.get("/domains")
+            preview = client.post(
+                "/domains/drafts",
+                json={
+                    "baseline_root": str(baseline),
+                    "baseline_command": "python train.py",
+                    "primary_metric": "score",
+                    "direction": "maximize",
+                    "target": 0.9,
+                    "model_entrypoint": "model.py:Model",
+                },
+            )
+
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual(len(catalog.json()["domains"]), 4)
+        self.assertEqual(preview.status_code, 200)
+        payload = preview.json()
+        self.assertEqual(payload["contract"]["domain_id"], "baseline-demo")
+        self.assertEqual(payload["contract"]["objective"]["metric"], "score")
+        self.assertEqual(payload["status"], "review_required")
+
+    def test_domain_draft_rejects_baseline_outside_workspace(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("FastAPI test client is not installed")
+        from nonlinear_agent.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmpdir, tempfile.TemporaryDirectory() as outside:
+            response = TestClient(create_app(Path(tmpdir))).post(
+                "/domains/drafts",
+                json={
+                    "baseline_root": outside,
+                    "baseline_command": "python train.py",
+                    "primary_metric": "score",
+                    "direction": "maximize",
+                },
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("workspace", response.json()["detail"])
+
     def test_create_app_home_route_exposes_operations_console(self):
         try:
             from fastapi.testclient import TestClient

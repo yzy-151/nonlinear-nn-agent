@@ -32,7 +32,7 @@ import asyncio
 import json
 import os
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, Optional
 
@@ -1013,6 +1013,54 @@ def create_app(
     async def health() -> dict[str, str]:
         """返回 {"status": "ok"}，用于监控和 readiness probe。"""
         return {"status": "ok"}
+
+    @app.get("/domains")
+    async def domain_catalog():
+        """Return built-in domains and their machine-readable capabilities."""
+        from nonlinear_agent.domains.registry import build_default_domain_registry
+
+        registry = build_default_domain_registry()
+        return {
+            "domains": [asdict(registry.contract(domain_id)) for domain_id in registry.domain_ids()]
+        }
+
+    @app.post("/domains/drafts")
+    async def preview_domain_draft(body: Optional[Dict[str, Any]] = None):
+        """Create a review-only draft without executing or modifying a baseline."""
+        from fastapi import HTTPException
+        from nonlinear_agent.domains.builder import build_domain_draft
+
+        payload = dict(body or {})
+        baseline_root = Path(str(payload.get("baseline_root") or ""))
+        candidate_root = baseline_root.expanduser().resolve()
+        workspace_root = root.resolve()
+        try:
+            candidate_root.relative_to(workspace_root)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="baseline_root must remain inside the configured workspace",
+            ) from exc
+        try:
+            draft = build_domain_draft(
+                baseline_root=candidate_root,
+                baseline_command=str(payload.get("baseline_command") or ""),
+                primary_metric=str(payload.get("primary_metric") or ""),
+                direction=str(payload.get("direction") or ""),
+                target=payload.get("target"),
+                model_entrypoint=payload.get("model_entrypoint"),
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "status": "review_required",
+            "contract": asdict(draft.contract),
+            "baseline_root": str(draft.baseline_root),
+            "baseline_command": draft.baseline_command,
+            "model_entrypoint": draft.model_entrypoint,
+            "inference_sources": dict(draft.inference_sources),
+            "warnings": list(draft.warnings),
+        }
 
     @app.get("/memory")
     async def memory_inspector():
