@@ -8,6 +8,60 @@ from tests.test_supervisor_e2e import _plan
 
 
 class TestMultiAgentServer(unittest.TestCase):
+    def test_confirm_domain_draft_persists_inside_generated_domains(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("fastapi test dependencies unavailable")
+        from nonlinear_agent.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "sample-domain"
+            baseline.mkdir()
+            response = TestClient(create_app(root)).post(
+                "/domains/drafts/confirm",
+                json={
+                    "baseline_root": str(baseline),
+                    "baseline_command": "python train.py",
+                    "primary_metric": "score",
+                    "direction": "maximize",
+                    "confirmed_by": "reviewer",
+                },
+            )
+            body = response.json()
+            package = root / body["package_path"]
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(body["status"], "confirmed")
+            self.assertTrue((package / "domain.json").is_file())
+            self.assertFalse((baseline / "domain.json").exists())
+
+    def test_resolves_canonical_domain_context_for_multi_agent(self):
+        from nonlinear_agent.server import _resolve_multi_agent_domain_context
+
+        context = _resolve_multi_agent_domain_context(
+            {"domain": "synthetic", "freedom_level": "controlled"}
+        )
+
+        self.assertEqual(context.contract.domain_id, "synthetic-regression")
+        self.assertEqual(context.contract.objective.metric, "val_mse")
+        self.assertEqual(context.freedom_level, "controlled")
+
+    def test_rejects_unsupported_multi_agent_freedom_level(self):
+        from nonlinear_agent.server import _resolve_multi_agent_domain_context
+
+        with self.assertRaisesRegex(ValueError, "does not support"):
+            _resolve_multi_agent_domain_context(
+                {"domain": "synthetic", "freedom_level": "model_plugin"}
+            )
+
+    def test_rejects_unknown_multi_agent_domain(self):
+        from nonlinear_agent.server import _resolve_multi_agent_domain_context
+
+        with self.assertRaisesRegex(KeyError, "unknown domain"):
+            _resolve_multi_agent_domain_context({"domain": "missing"})
+
     def test_approval_endpoints_list_and_decide_pending_review(self):
         try:
             from fastapi.testclient import TestClient

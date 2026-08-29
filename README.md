@@ -2,7 +2,30 @@
 
 面向真实机器学习实验的 Agent Harness：让 LLM 设计实验、生成候选代码并根据验证事实迭代，同时由确定性运行时负责安全校验、真实训练、指标复核、过程观测和证据报告。
 
-当前版本：`v4.8.0`。系统同时提供开放式 Multi-Agent 研究链路、验证锚点与开放探索结合的混合链路、稳定的受控模型搜索链路，以及可复算的 Evidence Benchmark，覆盖从实验构思、代码生成到训练评测、人工审核、行为评估和证据交付的完整过程。
+当前版本：`v4.9.0`。系统同时提供领域驱动的 Multi-Agent、验证锚点与开放探索结合的混合链路、稳定的受控搜索链路、持久化 HITL/checkpoint、容器化执行策略，以及可复算的 Evidence Benchmark，覆盖从实验构思、代码生成到训练评测、人工审核、行为评估和证据交付的完整过程。
+
+## v4.9.0 运行时加固
+
+本版本把“支持多个实验类型”从 UI 选项提升为运行时契约。`DomainRegistry` 以 fail-closed 方式解析领域；未知 ID 不再回退到非线性建模。`DomainContract` 统一声明主指标、优化方向、目标值、必需 artifact、观测量和可开放能力。相同 Supervisor 图已验证可运行 `nonlinear-modeling` 与 `synthetic-regression`：前者保留 `registered_model/generated_plugin`，受控领域只接收经过本域校验的 `domain_config`，不会误调用 CodingAgent 或强求 NMSE/PSD。
+
+新领域的最小接入只要求 baseline 目录、运行命令、主指标和优化方向。`POST /domains/drafts` 只做静态检查，既不执行命令也不导入用户代码；人工确认后，`POST /domains/drafts/confirm` 只在 `generated-domains/<domain>/<content-hash>/` 写入不可变元数据包，不修改 baseline。确认包明确保留“尚未执行 baseline、artifact 未验证”的警告，不能被当成已通过生产验收的插件。
+
+候选执行现在经过 backend port：`trusted_local` 仅用于可信离线输入，不是安全边界；`docker_sandbox` 强制关闭网络、只读 root、非 root 用户、删除 capabilities，并限制 CPU、内存、PID、tmpfs 和 wall-clock timeout。`research_sandbox` 禁止降级到本地执行。`ProcessRegistry` 只取消 run ID 明确拥有的进程树或容器，不扫描和误杀主机上的其他 Python 进程。
+
+Review 模式的 approval 已写入 SQLite，状态按 `pending -> approved/rejected/expired -> consumed` 原子转换；payload 有字段白名单、secret 脱敏和 16 KiB 上限。LangGraph 使用稳定的 `session_id/thread_id` 与 SQLite checkpoint，重启或断线后恢复未完成节点，已经完成的 Coding、Execution 和 Writing 不会重复执行。每次 CLI Multi-Agent 还会生成脱敏的 `reproducibility.json`，记录 commit、Python/platform 指纹、domain contract、seed、预算、结果、延迟和成本字段。
+
+```powershell
+# 本地可信执行
+python -m nonlinear_agent.cli multi-agent --workspace . --domain nonlinear-modeling --run-id demo-v49
+
+# 构建容器沙箱
+docker build -t nnagent-sandbox:latest -f docker/sandbox/Dockerfile .
+
+# 完整离线回归
+python scripts/run_tests.py full
+```
+
+GitHub Actions 分为默认离线 CI 与手工真实 LLM 评测。`real-llm-eval.yml` 只有在人工勾选费用确认且仓库配置 `DEEPSEEK_API_KEY` 后才运行，并保留 token/cost 硬上限；默认 push/PR 不调用收费 API。
 
 ## 项目总览
 

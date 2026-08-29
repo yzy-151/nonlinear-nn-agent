@@ -11,7 +11,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from nonlinear_agent.domains.builder import build_domain_draft
+from nonlinear_agent.domains.builder import build_domain_draft, persist_domain_draft
 
 
 class TestDomainBuilder(unittest.TestCase):
@@ -75,6 +75,26 @@ class TestDomainBuilder(unittest.TestCase):
             build_domain_draft(self.root, command, "nmse_db", "minimize")
 
         self.assertFalse(sentinel.exists())
+
+    def test_confirm_persists_only_a_generated_domain_package(self) -> None:
+        draft = build_domain_draft(
+            self.root,
+            "python train.py --config configs/base.yaml",
+            "nmse_db",
+            "minimize",
+        )
+        generated_root = Path(self.tempdir.name) / "generated-domains"
+
+        result = persist_domain_draft(
+            draft,
+            generated_root=generated_root,
+            confirmed_by="test-reviewer",
+        )
+
+        self.assertEqual(result.parent.parent, generated_root.resolve())
+        self.assertTrue((result / "domain.json").is_file())
+        self.assertTrue((result / "README.md").is_file())
+        self.assertFalse((self.root / "domain.json").exists())
 
 
 if __name__ == "__main__":

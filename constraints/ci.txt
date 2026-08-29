@@ -1,0 +1,17 @@
+# Locked Python 3.11 dependency set for deterministic CI resolution.
+fastapi==0.115.12
+httpx==0.28.1
+langgraph==1.2.10
+langgraph-checkpoint-sqlite==3.1.0
+matplotlib==3.8.4
+numpy==1.26.4
+openai==1.66.3
+optuna==4.3.0
+PyMuPDF==1.25.3
+pdfplumber==0.11.10
+PyYAML==6.0.2
+reportlab==4.2.5
+scipy==1.13.1
+torch==2.5.1
+transformers==4.49.0
+uvicorn==0.34.0

@@ -9,10 +9,12 @@ terminate in a unique terminal state.
 from __future__ import annotations
 
 import json
+import hashlib
 import operator
 from dataclasses import asdict, dataclass
 from typing import Annotated, Any, Callable, Optional, TypedDict
 
+from nonlinear_agent.domains.contracts import ObjectiveSpec
 from nonlinear_agent.model_router import ModelRouter
 from nonlinear_agent.plan_gate import PlanGate
 from nonlinear_agent.execution_agent import ExecutionResult
@@ -81,6 +83,7 @@ class MultiAgentRunState(TypedDict, total=False):
 def build_supervisor_graph(
     router: ModelRouter,
     plan_gate: PlanGate | None = None,
+    checkpointer: Any | None = None,
 ) -> Any:
     """Build a compiled LangGraph StateGraph."""
     from langgraph.graph import END, START, StateGraph
@@ -118,17 +121,21 @@ def build_supervisor_graph(
     graph.add_node("supervisor", supervisor_node)
     graph.add_edge(START, "supervisor")
     graph.add_edge("supervisor", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def run_supervisor_graph(
     graph: Any,
     goal: str,
     cancelled: bool = False,
+    run_id: str | None = None,
 ) -> dict[str, Any]:
     """Invoke the compiled graph and return the unique terminal state."""
-    result = graph.invoke(
-        {"goal": goal, "cancelled": cancelled, "status": "running"}
+    thread_id = run_id or _goal_thread_id(goal)
+    result = _invoke_checkpointed(
+        graph,
+        {"goal": goal, "cancelled": cancelled, "status": "running"},
+        thread_id,
     )
     status = result.get("status", "error")
     if status not in TERMINAL_STATUSES:
@@ -147,6 +154,8 @@ def build_multi_agent_graph(
     experiments_per_round: int = 1,
     final_evaluation: bool = False,
     approval_gate: ApprovalGate | None = None,
+    objective: ObjectiveSpec | None = None,
+    checkpointer: Any | None = None,
 ) -> Any:
     """Build the Idea -> Code -> Execute -> Write supervisor graph.
 
@@ -159,6 +168,7 @@ def build_multi_agent_graph(
         raise ValueError("rounds must be positive")
     if experiments_per_round < 1:
         raise ValueError("experiments_per_round must be positive")
+    objective = objective or ObjectiveSpec("nmse_db", "minimize")
     if rounds > 1 or experiments_per_round > 1 or final_evaluation or approval_gate:
         return _build_batch_multi_agent_graph(
             workers=workers,
@@ -170,6 +180,8 @@ def build_multi_agent_graph(
             final_evaluation=final_evaluation,
             max_replans=max_replans,
             approval_gate=approval_gate,
+            objective=objective,
+            checkpointer=checkpointer,
         )
     from langgraph.graph import END, START, StateGraph
 
@@ -478,7 +490,7 @@ def build_multi_agent_graph(
     graph.add_conditional_edges("execution", after_execution)
     graph.add_edge("writing", "terminal")
     graph.add_edge("terminal", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def _build_batch_multi_agent_graph(
@@ -491,6 +503,8 @@ def _build_batch_multi_agent_graph(
     final_evaluation: bool,
     max_replans: int,
     approval_gate: ApprovalGate | None,
+    objective: ObjectiveSpec,
+    checkpointer: Any | None,
 ) -> Any:
     """Build the round-aware batch search graph used by real 3x3 runs."""
     from langgraph.graph import END, START, StateGraph
@@ -793,7 +807,7 @@ def _build_batch_multi_agent_graph(
             f"fact:round-{round_index}:{item['experiment_id']}:{item['status']}"
             for item in outcomes
         ]
-        best = _select_best_outcome(outcomes)
+        best = _select_best_outcome(outcomes, objective)
         if best is not None:
             fact_refs.append(f"fact:round-{round_index}:best:{best['experiment_id']}")
         record = {
@@ -850,7 +864,9 @@ def _build_batch_multi_agent_graph(
         }
 
     def final_evaluation_node(state: MultiAgentRunState) -> dict[str, Any]:
-        best = _select_best_outcome(list(state.get("exploration_outcomes", [])))
+        best = _select_best_outcome(
+            list(state.get("exploration_outcomes", [])), objective
+        )
         if best is None:
             result = {
                 "status": "failed",
@@ -873,7 +889,7 @@ def _build_batch_multi_agent_graph(
                         "code_result": dict(best["code_result"]),
                         "hypotheses": list(state["plan"].get("hypotheses", [])),
                         "historical_best": _historical_best(
-                            list(state.get("exploration_outcomes", []))
+                            list(state.get("exploration_outcomes", [])), objective
                         ),
                     }
                 )
@@ -1027,7 +1043,7 @@ def _build_batch_multi_agent_graph(
         lambda state: "terminal" if state.get("status") == "completed" else "idea_plan",
     )
     graph.add_edge("terminal", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
 
 
 def run_multi_agent_graph(
@@ -1037,7 +1053,8 @@ def run_multi_agent_graph(
     cancelled: bool = False,
 ) -> dict[str, Any]:
     """Run a compiled multi-agent graph from a minimal initial state."""
-    result = graph.invoke(
+    result = _invoke_checkpointed(
+        graph,
         {
             "run_id": run_id,
             "goal": goal,
@@ -1050,12 +1067,42 @@ def run_multi_agent_graph(
             "available_fact_refs": [],
             "timeline": [],
             "failures": [],
-        }
+        },
+        run_id,
     )
     terminal = result.get("terminal") or {"run_id": run_id, "status": "error"}
     result["status"] = terminal.get("status", "error")
     result["terminal"] = terminal
     return result
+
+
+def _invoke_checkpointed(
+    graph: Any,
+    initial_state: dict[str, Any],
+    thread_id: str,
+) -> dict[str, Any]:
+    """Resume one stable LangGraph thread without replaying completed nodes."""
+    config = {"configurable": {"thread_id": str(thread_id)}}
+    snapshot = _checkpoint_snapshot(graph, config)
+    if snapshot is not None:
+        values = dict(snapshot.values)
+        if not snapshot.next:
+            return values
+        return graph.invoke(None, config=config)
+    return graph.invoke(initial_state, config=config)
+
+
+def _checkpoint_snapshot(graph: Any, config: dict[str, Any]) -> Any | None:
+    try:
+        snapshot = graph.get_state(config)
+    except (AttributeError, NotImplementedError, ValueError):
+        return None
+    return snapshot if getattr(snapshot, "values", None) else None
+
+
+def _goal_thread_id(goal: str) -> str:
+    digest = hashlib.sha256(str(goal).encode("utf-8")).hexdigest()[:20]
+    return f"supervisor-{digest}"
 
 
 def _role_event(
@@ -1164,17 +1211,24 @@ def _artifact_refs(result: dict[str, Any]) -> list[str]:
 
 def _select_best_outcome(
     outcomes: list[dict[str, Any]],
+    objective: ObjectiveSpec | None = None,
 ) -> dict[str, Any] | None:
+    objective = objective or ObjectiveSpec("nmse_db", "minimize")
     valid = [
         item
         for item in outcomes
         if item.get("status") == "completed"
-        and isinstance(dict(item.get("metrics") or {}).get("nmse_db"), (int, float))
+        and isinstance(
+            dict(item.get("metrics") or {}).get(objective.metric), (int, float)
+        )
     ]
-    return min(
+    if not valid:
+        return None
+    selector = min if objective.direction == "minimize" else max
+    return selector(
         valid,
-        key=lambda item: float(dict(item.get("metrics") or {})["nmse_db"]),
-    ) if valid else None
+        key=lambda item: float(dict(item.get("metrics") or {})[objective.metric]),
+    )
 
 
 def _planner_round_records(
@@ -1228,8 +1282,11 @@ def _coding_prior_facts(
     ]
 
 
-def _historical_best(outcomes: list[dict[str, Any]]) -> dict[str, Any]:
-    best = _select_best_outcome(outcomes)
+def _historical_best(
+    outcomes: list[dict[str, Any]],
+    objective: ObjectiveSpec | None = None,
+) -> dict[str, Any]:
+    best = _select_best_outcome(outcomes, objective)
     if best is None:
         return {}
     return {

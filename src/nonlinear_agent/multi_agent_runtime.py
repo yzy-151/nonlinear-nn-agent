@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from nonlinear_agent.coding_agent import CodingTaskSpec
+from nonlinear_agent.domains.registry import build_default_domain_registry
+from nonlinear_agent.domains.runtime_context import DomainRuntimeContext
 from nonlinear_agent.execution_agent import ExecutionAgent
-from nonlinear_agent.experiment_tools import build_experiment_tool_registry
 from nonlinear_agent.model_plugins.contracts import (
     ArchitectureEdge,
     ArchitectureNode,
@@ -24,7 +25,6 @@ from nonlinear_agent.planner_validation import (
     estimate_parameter_count,
     validate_planned_overrides,
 )
-from nonlinear_agent.reporting.tool import write_task_report_tool
 from nonlinear_agent.supervisor_graph import MultiAgentWorkers
 from nonlinear_agent.writing_agent import EvidenceBundle
 
@@ -45,7 +45,7 @@ class MultiAgentRuntime:
         writing_agent: Any,
         coding_agent_factory: CodingAgentFactory | None = None,
         execution_agent_factory: ExecutionAgentFactory | None = None,
-        report_writer: ReportWriter = write_task_report_tool,
+        report_writer: ReportWriter | None = None,
         nmse_threshold_db: float = -35.0,
         planner_context_builder: Any | None = None,
         planner_context_enabled: bool = False,
@@ -69,18 +69,31 @@ class MultiAgentRuntime:
         min_generated_candidates_per_round: int = 0,
         generated_candidate_epochs_max: int | None = None,
         historical_priors: list[dict[str, Any]] | None = None,
+        domain_context: DomainRuntimeContext | None = None,
     ):
         self._root = Path(repo_root).resolve()
+        if domain_context is None:
+            registry = build_default_domain_registry()
+            plugin = registry.resolve("nonlinear-modeling")
+            domain_context = DomainRuntimeContext(
+                plugin=plugin,
+                contract=registry.contract(plugin.name),
+                freedom_level="model_plugin",
+                dataset_hash=plugin.dataset_fingerprint(),
+            )
+        self._domain_context = domain_context
+        self._domain = domain_context.plugin
+        self._contract = domain_context.contract
+        self._objective = domain_context.contract.objective
+        self._freedom_level = domain_context.freedom_level
         self._router = model_router
         self._coding = coding_agent
         self._coding_factory = coding_agent_factory
         self._writing = writing_agent
         self._execution_factory = execution_agent_factory or (
-            lambda workspace: ExecutionAgent(
-                build_experiment_tool_registry(workspace)
-            )
+            lambda workspace: ExecutionAgent(self._domain.build_tool_registry(workspace))
         )
-        self._report_writer = report_writer
+        self._report_writer = report_writer or _default_report_writer
         self._threshold = float(nmse_threshold_db)
         self._context_builder = planner_context_builder
         self._context_enabled = bool(planner_context_enabled)
@@ -131,10 +144,23 @@ class MultiAgentRuntime:
         candidate_ids = [
             f"candidate-{index}" for index in range(1, experiment_count + 1)
         ]
+        implementation_source = (
+            "domain_config" if self._freedom_level == "controlled" else "generated_plugin or registered_model"
+        )
+        target_operator = "<=" if self._objective.direction == "minimize" else ">="
+        stop_condition = (
+            f"{self._objective.metric} {target_operator} {self._objective.target}"
+            if self._objective.target is not None
+            else f"optimize {self._objective.metric} ({self._objective.direction})"
+        )
         candidate_contract = {
             "experiment_id": "unique ID within this round",
-            "implementation_source": "generated_plugin or registered_model",
-            "model_type": "new candidate plugin name",
+            "implementation_source": implementation_source,
+            "model_type": (
+                "new candidate plugin name"
+                if self._freedom_level != "controlled"
+                else self._contract.domain_id
+            ),
             "config": {"candidate-specific field": "value"},
             "params_estimate": 1,
             "budget": {
@@ -142,7 +168,7 @@ class MultiAgentRuntime:
                 "epochs_max": self._candidate_epochs_max,
                 "timeout_seconds": self._candidate_timeout_seconds,
             },
-            "stop_condition": f"nmse_db <= {self._threshold}",
+            "stop_condition": stop_condition,
             "rationale": "why this experiment is informative",
             "citation": "knowledge or memory evidence ID",
             "exploration_role": "explore or exploit",
@@ -175,12 +201,27 @@ class MultiAgentRuntime:
                 "models/candidates/<candidate>/manifest.json",
             ],
         }
+        domain_guidance = {
+            "domain_id": self._contract.domain_id,
+            "display_name": self._contract.display_name,
+            "freedom_level": self._freedom_level,
+            "objective": asdict(self._objective),
+            "design_space": self._domain.design_space(),
+            "planner_instructions": self._domain.planner_instructions(),
+            "allowed_tools": self._domain.planner_allowed_tools(),
+            "required_artifacts": [asdict(item) for item in self._contract.required_artifacts],
+        }
         prompt = (
-            "You are the Idea/Plan Agent for nonlinear model experiments. "
+            f"You are the Idea/Plan Agent for {self._contract.display_name}. "
             "Return one JSON object only, without Markdown. Design exactly "
             f"{experiment_count} distinct compact candidate"
             f"{'s' if experiment_count != 1 else ''} for this round; each must be implementable "
-            "as a ModelPlugin. Every "
+            + (
+                "as a validated domain_config. "
+                if self._freedom_level == "controlled"
+                else "as a ModelPlugin or an exact registered model. "
+            )
+            + "Every "
             "hypothesis and candidate needs a citation. Respect parameter, "
             "epoch and timeout budgets. In rounds after the first, explain the prior "
             "error or result and cite available_fact_refs in based_on_fact_refs before "
@@ -189,12 +230,25 @@ class MultiAgentRuntime:
             + json.dumps(contract, ensure_ascii=False, sort_keys=True)
             + "\nRun request:\n"
             + json.dumps(request, ensure_ascii=False, sort_keys=True)
+            + "\nResolved domain contract and design guidance:\n"
+            + json.dumps(domain_guidance, ensure_ascii=False, sort_keys=True)
             + "\nRetrieved context evidence (cite only these IDs):\n"
             + json.dumps(context_payload["evidence"], ensure_ascii=False, sort_keys=True)
-            + "\nRegistered model tools available to the Planner. Select "
-            "implementation_source=registered_model only for an exact catalog key; "
-            "otherwise use generated_plugin:\n"
-            + json.dumps(self._registered_model_catalog, ensure_ascii=False, sort_keys=True)
+            + (
+                "\nUse implementation_source=domain_config only. Do not request source "
+                "code changes; select values inside the declared design space."
+                if self._freedom_level == "controlled"
+                else (
+                    "\nRegistered model tools available to the Planner. Select "
+                    "implementation_source=registered_model only for an exact catalog key; "
+                    "otherwise use generated_plugin:\n"
+                    + json.dumps(
+                        self._registered_model_catalog,
+                        ensure_ascii=False,
+                        sort_keys=True,
+                    )
+                )
+            )
             + "\nSupervisor multi-fidelity policy:\n"
             + json.dumps(
                 {
@@ -277,7 +331,7 @@ class MultiAgentRuntime:
                     f"candidate_experiments[{index}] {experiment_id}: {exc}"
                 )
                 normalized.append(dict(raw))
-        if self._high_fidelity_rounds:
+        if self._freedom_level != "controlled" and self._high_fidelity_rounds:
             high_fidelity_indexes = []
             for index, candidate in enumerate(normalized):
                 if not isinstance(candidate, dict):
@@ -306,7 +360,10 @@ class MultiAgentRuntime:
             if isinstance(candidate, dict)
             and candidate.get("implementation_source") == "generated_plugin"
         )
-        if generated_count < self._min_generated_candidates_per_round:
+        if (
+            self._freedom_level != "controlled"
+            and generated_count < self._min_generated_candidates_per_round
+        ):
             errors.append(
                 "generated_plugin candidate minimum not met: "
                 f"{generated_count} < {self._min_generated_candidates_per_round}"
@@ -317,15 +374,27 @@ class MultiAgentRuntime:
 
     def _normalize_candidate_policy(self, raw: dict[str, Any]) -> dict[str, Any]:
         candidate = dict(raw)
-        source = str(candidate.get("implementation_source") or "generated_plugin")
+        default_source = (
+            "domain_config" if self._freedom_level == "controlled" else "generated_plugin"
+        )
+        source = str(candidate.get("implementation_source") or default_source)
         candidate["implementation_source"] = source
+        if self._freedom_level == "controlled":
+            if source != "domain_config":
+                raise ValueError(
+                    f"domain {self._contract.domain_id} only accepts domain_config candidates"
+                )
+        elif source == "domain_config":
+            raise ValueError(
+                f"domain_config is not valid for freedom level {self._freedom_level}"
+            )
         if source == "registered_model":
             model_type = str(candidate.get("model_type") or "")
             if model_type not in self._registered_model_catalog:
                 raise ValueError(
                     f"registered model {model_type!r} is not in the registered model catalog"
                 )
-        elif source != "generated_plugin":
+        elif source not in {"generated_plugin", "domain_config"}:
             raise ValueError(f"unsupported implementation_source: {source}")
         raw_budget = dict(candidate.get("budget") or {})
         epoch_ceiling = (
@@ -348,7 +417,18 @@ class MultiAgentRuntime:
                 self._candidate_timeout_seconds,
             ),
         }
-        if source == "registered_model":
+        if source == "domain_config":
+            config = _candidate_config(candidate)
+            errors = self._domain.validate_candidate(
+                config, int(candidate["budget"]["parameter_count_max"])
+            )
+            if errors:
+                raise ValueError("; ".join(errors))
+            candidate["config"] = config
+            candidate["model_type"] = str(
+                candidate.get("model_type") or self._contract.domain_id
+            )
+        elif source == "registered_model":
             config = _candidate_config(candidate)
             config["model_type"] = str(candidate.get("model_type") or "")
             parameter_limit = int(candidate["budget"]["parameter_count_max"])
@@ -418,6 +498,10 @@ class MultiAgentRuntime:
                 "evidence_id": f"prior:{item['id']}",
                 "kind": "prior",
                 "citation": f"historical-prior:{item['id']}",
+                "metric_name": item.get("metric_name", self._objective.metric),
+                "metric_value": item.get(
+                    "metric_value", item.get("known_nmse_db")
+                ),
                 "known_nmse_db": item.get("known_nmse_db"),
                 "parameter_count": item.get("parameter_count"),
                 "config": dict(item.get("config") or {}),
@@ -490,6 +574,38 @@ class MultiAgentRuntime:
         candidate = _requested_candidate(request)
         budget = dict(candidate.get("budget") or {})
         task_id = _child_run_id(request)
+        if self._freedom_level == "controlled":
+            config = _candidate_config(candidate)
+            parameter_limit = int(
+                budget.get("parameter_count_max", self._candidate_parameter_count_max)
+            )
+            errors = self._domain.validate_candidate(config, parameter_limit)
+            if errors:
+                raise ValueError("domain candidate validation failed: " + "; ".join(errors))
+            return {
+                "passed": True,
+                "status": "completed",
+                "task_id": task_id,
+                "candidate_name": _candidate_plugin_name(
+                    candidate.get("model_type", self._contract.domain_id)
+                ),
+                "implementation_source": "domain_config",
+                "domain_id": self._contract.domain_id,
+                "worktree": str(self._root),
+                "manifest_path": "",
+                "applied_files": (),
+                "attempt_count": 0,
+                "failure_facts": (),
+                "config": config,
+                "validation": {
+                    "implementation_source": "domain_config",
+                    "domain_id": self._contract.domain_id,
+                    "config": config,
+                },
+                "metrics": {},
+                "artifacts": (),
+                "trace_path": "",
+            }
         if candidate.get("implementation_source") == "registered_model":
             config = _candidate_config(candidate)
             config["model_type"] = str(candidate.get("model_type") or config.get("model_type"))
@@ -577,6 +693,8 @@ class MultiAgentRuntime:
         candidate = _requested_candidate(request)
         code = dict(request.get("code_result") or {})
         workspace = Path(code.get("worktree") or self._root).resolve()
+        if self._freedom_level == "controlled":
+            return self._execute_controlled_candidate(request, candidate, workspace)
         if (
             candidate.get("implementation_source") == "registered_model"
             or code.get("implementation_source") == "registered_model"
@@ -607,6 +725,141 @@ class MultiAgentRuntime:
                 )
             ]
         )
+        self._write_execution_memory(request, payload)
+        return payload
+
+    def _execute_controlled_candidate(
+        self,
+        request: dict[str, Any],
+        candidate: dict[str, Any],
+        workspace: Path,
+    ) -> dict[str, Any]:
+        """Run a controlled candidate through only its domain-owned tool chain."""
+        budget = dict(candidate.get("budget") or {})
+        child_run_id = _child_run_id(request)
+        config = dict(
+            dict(request.get("code_result") or {}).get("config")
+            or _candidate_config(candidate)
+        )
+        parameter_limit = int(
+            budget.get("parameter_count_max", self._candidate_parameter_count_max)
+        )
+        errors = self._domain.validate_candidate(config, parameter_limit)
+        if errors:
+            raise ValueError("domain candidate validation failed: " + "; ".join(errors))
+
+        timeout_seconds = float(
+            budget.get("timeout_seconds", self._candidate_timeout_seconds)
+        )
+        constraints = {
+            **dict(self._domain.default_constraints()),
+            **budget,
+            "objective_metric": self._objective.metric,
+            "objective_direction": self._objective.direction,
+            "objective_target": self._objective.target,
+        }
+        spec = self._domain.build_harness_spec(
+            child_run_id,
+            self._domain.default_base_config(),
+            config,
+            constraints,
+            timeout_seconds,
+        )
+        steps = self._domain.build_harness_steps(spec, workspace)
+        agent = self._execution_factory(workspace)
+        metrics: dict[str, Any] = {}
+        artifacts: list[str] = []
+        outputs: list[dict[str, Any]] = []
+        for step in steps:
+            result = asyncio.run(agent.execute(step.name, dict(step.args)))
+            outputs.append(dict(result.output))
+            metrics.update(dict(result.metrics))
+            for key in self._domain.display_metric_names():
+                value = result.output.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    metrics[key] = value
+            artifacts.extend(str(item) for item in result.artifacts)
+            if result.status != "completed":
+                payload = asdict(result)
+                payload["domain_id"] = self._contract.domain_id
+                payload["implementation_source"] = "domain_config"
+                payload["outputs"] = outputs
+                self._write_execution_memory(request, payload)
+                return payload
+
+        primary_value = metrics.get(self._objective.metric)
+        if primary_value is None:
+            raise ValueError(
+                f"domain execution did not produce primary metric {self._objective.metric}"
+            )
+        metrics_specs = [
+            item
+            for item in self._contract.required_artifacts
+            if item.kind == "json" and item.name == "metrics"
+        ]
+        for artifact_spec in metrics_specs:
+            metrics_path = (
+                workspace
+                / "reports"
+                / child_run_id
+                / "execution"
+                / artifact_spec.path
+            ).resolve()
+            try:
+                metrics_path.relative_to(workspace)
+            except ValueError as exc:  # pragma: no cover - contract validates relative paths
+                raise ValueError("domain metrics artifact escaped workspace") from exc
+            metrics_path.parent.mkdir(parents=True, exist_ok=True)
+            metrics_path.write_text(
+                json.dumps(
+                    {
+                        "domain_id": self._contract.domain_id,
+                        "objective": asdict(self._objective),
+                        "metrics": metrics,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            artifacts.append(metrics_path.relative_to(workspace).as_posix())
+        missing_artifacts = [
+            item.name
+            for item in self._contract.required_artifacts
+            if item.required
+            and not any(
+                str(path).replace("\\", "/").endswith(item.path.replace("\\", "/"))
+                for path in artifacts
+            )
+        ]
+        if missing_artifacts:
+            raise ValueError(
+                "domain execution missing required artifacts: "
+                + ", ".join(missing_artifacts)
+            )
+        payload = {
+            "status": "completed",
+            "classification": "ok",
+            "tool_name": steps[-1].name if steps else "domain_workflow",
+            "domain_id": self._contract.domain_id,
+            "implementation_source": "domain_config",
+            "metrics": metrics,
+            "output": {
+                "domain_id": self._contract.domain_id,
+                "objective": {
+                    "metric": self._objective.metric,
+                    "direction": self._objective.direction,
+                    "target": self._objective.target,
+                    "value": primary_value,
+                    "target_hit": self._objective.target_hit(float(primary_value)),
+                },
+                "steps": outputs,
+            },
+            "artifacts": artifacts,
+            "error": "",
+        }
         self._write_execution_memory(request, payload)
         return payload
 
@@ -693,8 +946,11 @@ class MultiAgentRuntime:
         }
         failures = [str(item) for item in result.get("failure_facts", [])]
         fact = f"{model_type} {experiment_id} finished with status={status}"
-        if "nmse_db" in metrics:
-            fact += f" and verified nmse_db={metrics['nmse_db']:.6f}"
+        primary_value = metrics.get(self._objective.metric)
+        if primary_value is not None:
+            fact += (
+                f" and verified {self._objective.metric}={primary_value:.6f}"
+            )
         if failures:
             fact += "; failure facts: " + "; ".join(failures[:3])
         config_text = json.dumps(
@@ -723,8 +979,16 @@ class MultiAgentRuntime:
         )
 
     def _writing_worker(self, request: dict[str, Any]) -> dict[str, Any]:
-        code = dict(request.get("code_result") or {})
         source = self._report_source(request)
+        if self._freedom_level == "controlled":
+            source["cost_usd"] = self._router.total_cost()
+            from nonlinear_agent.reporting.domain_report import write_domain_report
+
+            return write_domain_report(
+                workspace=self._root,
+                task_source=source,
+                output_dir=f"reports/{_identifier(request['run_id'])}/task-report",
+            )
         bundle = EvidenceBundle.from_task_source(source)
         narrative = self._writing.write(bundle)
         source["cost_usd"] = self._router.total_cost()
@@ -757,6 +1021,8 @@ class MultiAgentRuntime:
         return destination.relative_to(self._root).as_posix()
 
     def _report_source(self, request: dict[str, Any]) -> dict[str, Any]:
+        if self._freedom_level == "controlled":
+            return self._generic_report_source(request)
         if request.get("exploration_outcomes"):
             return self._batch_report_source(request)
         plan = request["plan"]
@@ -814,6 +1080,93 @@ class MultiAgentRuntime:
             "trace_refs": [code["trace_path"]] if code.get("trace_path") else [],
             "reproduce_command": f"python agent.py multi-agent --run-id {run_id}",
             "limits": "Only the nonlinear-modeling domain and supplied evidence are covered.",
+        }
+
+    def _generic_report_source(self, request: dict[str, Any]) -> dict[str, Any]:
+        plan = dict(request.get("plan") or {})
+        run_id = _identifier(request["run_id"])
+        raw_outcomes = list(request.get("exploration_outcomes") or [])
+        if not raw_outcomes:
+            raw_outcomes = [
+                {
+                    "experiment_id": run_id,
+                    "candidate": _first_candidate(plan),
+                    "execution_result": dict(request.get("execution_result") or {}),
+                    "code_result": dict(request.get("code_result") or {}),
+                    "status": dict(request.get("execution_result") or {}).get(
+                        "status", "unknown"
+                    ),
+                }
+            ]
+        executions: list[dict[str, Any]] = []
+        failures: list[dict[str, Any]] = []
+        for index, outcome in enumerate(raw_outcomes, start=1):
+            candidate = dict(outcome.get("candidate") or {})
+            execution = dict(outcome.get("execution_result") or {})
+            metrics = dict(execution.get("metrics") or {})
+            value = metrics.get(self._objective.metric)
+            experiment_id = str(
+                outcome.get("experiment_id") or f"candidate-{index}"
+            )
+            executions.append(
+                {
+                    "run_id": experiment_id,
+                    "status": str(execution.get("status") or outcome.get("status") or "unknown"),
+                    "implementation_source": str(
+                        candidate.get("implementation_source") or "domain_config"
+                    ),
+                    "model_type": str(
+                        candidate.get("model_type") or self._contract.domain_id
+                    ),
+                    "config": _candidate_config(candidate),
+                    "metrics": metrics,
+                    "primary_metric_name": self._objective.metric,
+                    "primary_metric_value": value,
+                    "target_hit": (
+                        value is not None and self._objective.target_hit(float(value))
+                    ),
+                    "artifacts": [
+                        str(item) for item in execution.get("artifacts", [])
+                    ],
+                }
+            )
+            if executions[-1]["status"] != "completed":
+                failures.append(
+                    {
+                        "id": experiment_id,
+                        "status": executions[-1]["status"],
+                        "error": str(execution.get("error") or "experiment failed"),
+                    }
+                )
+        return {
+            "task_id": run_id,
+            "domain_id": self._contract.domain_id,
+            "domain_name": self._contract.display_name,
+            "domain_contract_version": self._contract.version,
+            "freedom_level": self._freedom_level,
+            "goal": str(request.get("goal") or ""),
+            "objective": asdict(self._objective),
+            "constraints": {
+                "objective_metric": self._objective.metric,
+                "objective_direction": self._objective.direction,
+                "objective_target": self._objective.target,
+                "required_artifacts": [
+                    asdict(item) for item in self._contract.required_artifacts
+                ],
+            },
+            "plan": plan,
+            "round_records": list(request.get("round_records") or []),
+            "executions": executions,
+            "failure_cases": failures,
+            "cost_usd": self._router.total_cost(),
+            "reproduce_command": (
+                f"python agent.py multi-agent --run-id {run_id} "
+                f"--domain {self._contract.domain_id}"
+            ),
+            "limits": (
+                f"Evidence is limited to domain {self._contract.domain_id} and "
+                "the recorded execution artifacts."
+            ),
         }
 
     def _batch_report_source(self, request: dict[str, Any]) -> dict[str, Any]:
@@ -1264,3 +1617,10 @@ def _parse_json_object(value: str, label: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError(f"{label} must be one JSON object")
     return payload
+
+
+def _default_report_writer(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    """Load plotting dependencies only when a report is actually rendered."""
+    from nonlinear_agent.reporting.tool import write_task_report_tool
+
+    return write_task_report_tool(*args, **kwargs)

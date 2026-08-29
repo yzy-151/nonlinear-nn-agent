@@ -1,0 +1,65 @@
+name: Offline CI
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    name: Offline unit and integration tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      DEEPSEEK_API_KEY: ""
+      OPENAI_API_KEY: ""
+      MPLBACKEND: Agg
+      PYTHONWARNINGS: ignore
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints/ci.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -c constraints/ci.txt
+          python -m pip install httpx -c constraints/ci.txt
+          python -m pip install --no-deps -e .
+      - name: Run deterministic offline suite
+        run: python scripts/run_tests.py full
+
+  docker-sandbox-smoke:
+    name: Docker sandbox smoke (when available)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke-test sandbox, or explicitly skip
+        shell: bash
+        run: |
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "Docker unavailable on this runner; sandbox smoke test skipped."
+            exit 0
+          fi
+          docker build --tag nonlinear-agent-sandbox:ci --file docker/sandbox/Dockerfile .
+          docker run --rm \
+            --read-only \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --network none \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --mount type=bind,source="$GITHUB_WORKSPACE",target=/workspace,readonly \
+            nonlinear-agent-sandbox:ci \
+            sh -c 'PYTHONPATH=/workspace/src python -c "from nonlinear_agent.reproducibility import build_reproducibility_manifest; print(\"sandbox import ok\")"'
+          NNAGENT_RUN_DOCKER_TESTS=1 \
+          NNAGENT_SANDBOX_IMAGE=nonlinear-agent-sandbox:ci \
+          PYTHONPATH=src \
+          python -m unittest tests.test_docker_sandbox -v

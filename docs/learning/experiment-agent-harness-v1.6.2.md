@@ -646,3 +646,33 @@ v4.8.0 增加按模式隔离的 `graphSnapshots`。每份快照保存节点状�
 - 真实受控搜索 SSE 验证 Planner、Guard、Training 及相邻连线按事件推进；
 - 切换到其他模式后返回，已完成和正在执行的状态继续保留，后台进展不会回退；
 - 运行卡片的 `runningGlow` 与 SVG `nodeOutlineFlow` 动画均实际生效。
+
+## 28. v4.9.0：领域驱动、执行沙箱与可恢复 HITL
+
+### 28.1 为什么只有 DomainPlugin 还不够
+
+旧代码虽然能选择 domain，但 Multi-Agent Runtime 的 prompt、候选类型、最优值比较、记忆事实和报告仍写死 `nmse_db`、`ModelPlugin` 与 `psd.png`。这会造成危险的“假泛化”：界面显示 synthetic，底层却仍按通信模型执行。v4.9.0 增加不可变 `DomainContract` 和 fail-closed `DomainRegistry`，由 contract 统一提供 objective、direction、target、artifacts、observations 与 capability。Supervisor 使用 objective 决定 minimize/maximize；Planner 使用本域 design space；Execution 只加载本域 ToolRegistry；Memory namespace 使用 canonical domain ID 与 dataset hash；非 PSD 领域使用通用证据报告。
+
+受控领域的 Coding 节点不生成源码，而是把 Planner 候选物化为 `domain_config` 并调用本域 validator。只有声明 `model_plugin` 能力的领域才能进入开放 Coding。这个区分把“用户只调参数”和“LLM 写可执行代码”分成不同风险等级，不会为了扩展 domain 而迫使用户提供完整 train/eval/plot 实现。
+
+### 28.2 Sandbox 的诚实边界
+
+AST、路径 gate 和 worktree 能减少误操作，但不是恶意 Python 的 OS 安全边界。v4.9.0 把执行抽象为 backend：LocalProcessBackend 明确标注 `trusted_local/security_boundary=false`；DockerExecutionBackend 使用 network none、read-only root、non-root user、cap-drop、no-new-privileges、CPU/memory/PID/tmpfs/timeout 限制，并只给本次 run 的 output 子目录写权限。`research_sandbox` 必须选择 Docker，不能静默回退 local。
+
+进程取消不再扫描所有 Python。每个 backend 在启动后把 process/container owner 注册到 `ProcessRegistry(run_id)`，完成、失败和超时都在 finally 清理。取消只终止精确 owner，grace period 后才升级 hard kill，并返回 PID 或 container name 证据。
+
+### 28.3 Checkpoint 与持久 HITL 怎样配合
+
+只把审批窗口放在内存里，服务重启后 pending review 就消失；只保存 checkpoint 而不保存审批，又会恢复到一个永远等不到决定的节点。现在 approval 与 graph state 分别写入 SQLite：approval 使用原子状态转换和稳定 approval ID，payload 在入库前经过 allowlist、secret redaction 与大小限制；LangGraph 使用稳定 `thread_id=run_id`。恢复时，已完成 thread 直接返回 terminal，未完成 thread 以 `None` 输入从 checkpoint 的 next node 继续，避免重复训练和重复收费。
+
+### 28.4 如何在面试中表达
+
+> 我发现项目的 domain 选择最初只是接口层泛化，Multi-Agent 内部仍把 NMSE、PSD 和模型插件写死。我引入类型化 DomainContract 和 fail-closed Registry，让指标方向、artifact、prompt、工具、记忆 namespace 与报告都从 resolved domain 派生；受控领域只产生经过 validator 的 config，不调用 Coding LLM。另一方面，我把候选执行从子进程升级为可替换 backend：可信测试可用 local，开放研究代码必须进入无网络、只读、非 root 且有资源限制的 Docker。最后用 SQLite approval 与 LangGraph checkpoint 解决服务重启后的人工审核恢复，稳定 thread ID 保证已完成的训练和报告不会重复执行。这样我解决的不是某个模型分数，而是“新领域怎样低成本接入、开放代码怎样隔离、长流程怎样恢复”三个运行时问题。
+
+### 28.5 验收证据与限制
+
+- 最终完整离线回归为 `593 tests, OK, skipped=1`：592 项通过，唯一跳过项是本机无 Docker 时的真实容器 integration；
+- Domain、backend、process ownership、checkpoint、persistent approval、reproducibility 与 server 定向测试均通过；
+- workflow YAML 已完成本地解析，真实 API workflow 未触发，因此没有产生外部费用；
+- 本机未安装 Docker，真实容器 integration test 未执行，当前只验证了 Docker policy command 和 fail-closed backend 选择；
+- SQLite 结论仅代表单机恢复与并发状态转换，不宣称分布式高可用；生产多副本仍应使用 Postgres checkpointer/control plane。

@@ -16,6 +16,8 @@ sessions/
 traces/
 runtime.sqlite
 runtime.sqlite-*
+checkpoints.sqlite
+checkpoints.sqlite-*
 .env.local
 # Generated experiment configs (not hand-maintained baselines)
 configs/[0-9]*.yaml

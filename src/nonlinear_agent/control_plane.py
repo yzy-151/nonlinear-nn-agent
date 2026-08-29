@@ -71,8 +71,25 @@ class RuntimeControlPlane:
                 created_at REAL NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS approvals (
+                approval_id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                phase TEXT NOT NULL,
+                payload TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK(status IN ('pending', 'approved', 'rejected', 'expired', 'consumed')),
+                approved INTEGER,
+                reason TEXT NOT NULL DEFAULT '',
+                created_at REAL NOT NULL,
+                decided_at REAL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_events_session_seq
                 ON events(session_id, sequence);
+
+            CREATE INDEX IF NOT EXISTS idx_approvals_run_status
+                ON approvals(run_id, status, created_at);
         """)
         self._conn.commit()
 
@@ -199,6 +216,156 @@ class RuntimeControlPlane:
                 for seq, etype, payload in cursor.fetchall()
             ]
 
+    # ── Persistent human approval ─────────────────────────────
+    def create_approval(
+        self,
+        approval_id: str,
+        run_id: str,
+        role: str,
+        phase: str,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Create an idempotent pending approval and return its persisted row."""
+        now = time.time()
+        encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO approvals("
+                "approval_id, run_id, role, phase, payload, status, created_at"
+                ") VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+                (approval_id, run_id, role, phase, encoded, now),
+            )
+            self._conn.commit()
+        row = self.get_approval(approval_id)
+        if row is None:  # pragma: no cover - SQLite insert/read invariant
+            raise RuntimeError("approval was not persisted")
+        return row
+
+    def get_approval(self, approval_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT approval_id, run_id, role, phase, payload, status, "
+                "approved, reason, created_at, decided_at "
+                "FROM approvals WHERE approval_id = ?",
+                (str(approval_id),),
+            ).fetchone()
+        return _approval_row(row) if row is not None else None
+
+    def pending_approvals(self, run_id: str) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT approval_id, run_id, role, phase, payload, status, "
+                "approved, reason, created_at, decided_at "
+                "FROM approvals WHERE run_id = ? AND status = 'pending' "
+                "ORDER BY created_at, approval_id",
+                (str(run_id),),
+            ).fetchall()
+        return [_approval_row(row) for row in rows]
+
+    def decide_approval(
+        self,
+        approval_id: str,
+        approved: bool,
+        reason: str = "",
+    ) -> dict[str, Any]:
+        status = "approved" if approved else "rejected"
+        return self._transition_approval(
+            approval_id,
+            status=status,
+            approved=bool(approved),
+            reason=str(reason).strip(),
+        )
+
+    def expire_approval(self, approval_id: str) -> dict[str, Any]:
+        return self._transition_approval(
+            approval_id,
+            status="expired",
+            approved=False,
+            reason="human review timed out",
+        )
+
+    def consume_approval(self, approval_id: str) -> dict[str, Any]:
+        """Mark a terminal decision as observed by the waiting graph node."""
+        with self._lock:
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                row = self._conn.execute(
+                    "SELECT status FROM approvals WHERE approval_id = ?",
+                    (str(approval_id),),
+                ).fetchone()
+                if row is None:
+                    raise KeyError("approval request not found")
+                if row[0] == "consumed":
+                    self._conn.commit()
+                elif row[0] in {"approved", "rejected", "expired"}:
+                    self._conn.execute(
+                        "UPDATE approvals SET status = 'consumed' "
+                        "WHERE approval_id = ? AND status = ?",
+                        (str(approval_id), row[0]),
+                    )
+                    self._conn.commit()
+                else:
+                    raise RuntimeError("pending approval cannot be consumed")
+            except Exception:
+                self._conn.rollback()
+                raise
+        result = self.get_approval(approval_id)
+        if result is None:  # pragma: no cover
+            raise RuntimeError("approval disappeared after consumption")
+        return result
+
+    def _transition_approval(
+        self,
+        approval_id: str,
+        status: str,
+        approved: bool,
+        reason: str,
+    ) -> dict[str, Any]:
+        """Atomically transition exactly one pending approval to a terminal state."""
+        with self._lock:
+            try:
+                self._conn.execute("BEGIN IMMEDIATE")
+                row = self._conn.execute(
+                    "SELECT status FROM approvals WHERE approval_id = ?",
+                    (str(approval_id),),
+                ).fetchone()
+                if row is None:
+                    raise KeyError("approval request not found")
+                if row[0] != "pending":
+                    raise RuntimeError(
+                        f"approval request already resolved as {row[0]}"
+                    )
+                cursor = self._conn.execute(
+                    "UPDATE approvals SET status = ?, approved = ?, reason = ?, "
+                    "decided_at = ? WHERE approval_id = ? AND status = 'pending'",
+                    (status, int(approved), reason, time.time(), str(approval_id)),
+                )
+                if cursor.rowcount != 1:
+                    raise RuntimeError("approval state transition conflict")
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+        result = self.get_approval(approval_id)
+        if result is None:  # pragma: no cover - SQLite update/read invariant
+            raise RuntimeError("approval disappeared after transition")
+        return result
+
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+
+def _approval_row(row: tuple[Any, ...]) -> dict[str, Any]:
+    return {
+        "approval_id": row[0],
+        "run_id": row[1],
+        "role": row[2],
+        "phase": row[3],
+        "payload": json.loads(row[4]),
+        "status": row[5],
+        "approved": None if row[6] is None else bool(row[6]),
+        "reason": row[7],
+        "created_at": row[8],
+        "decided_at": row[9],
+    }

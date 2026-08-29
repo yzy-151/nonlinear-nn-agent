@@ -541,7 +541,28 @@ async def stream_multi_agent_events(
     def produce() -> None:
         last_event_at = time.perf_counter()
         try:
-            for update in graph.stream(initial, stream_mode="updates"):
+            config = {"configurable": {"thread_id": str(session_id)}}
+            stream_input: dict[str, Any] | None = initial
+            checkpoint_capable = hasattr(graph, "get_state")
+            try:
+                snapshot = graph.get_state(config) if checkpoint_capable else None
+            except (NotImplementedError, ValueError):
+                snapshot = None
+            if snapshot is not None and getattr(snapshot, "values", None):
+                if not getattr(snapshot, "next", ()):
+                    terminal = dict(snapshot.values).get("terminal")
+                    if terminal:
+                        asyncio.run_coroutine_threadsafe(
+                            queue.put(("terminal", terminal)), loop
+                        ).result()
+                    return
+                stream_input = None
+            updates = (
+                graph.stream(stream_input, config=config, stream_mode="updates")
+                if checkpoint_capable
+                else graph.stream(stream_input, stream_mode="updates")
+            )
+            for update in updates:
                 for node, delta in update.items():
                     if not isinstance(delta, dict):
                         continue
@@ -685,8 +706,10 @@ def _build_default_multi_agent_graph(
     cancel_check: Any | None = None,
     memory_backend: Any | None = None,
     process_registry: Any | None = None,
+    checkpointer: Any | None = None,
 ) -> Any:
     """Assemble the production DeepSeek multi-agent graph on demand."""
+    domain_context = _resolve_multi_agent_domain_context(payload, workspace)
     provider = str(payload.get("provider", "deepseek"))
     if provider != "deepseek":
         raise ValueError(
@@ -752,7 +775,7 @@ def _build_default_multi_agent_graph(
         execution_backend = LocalProcessBackend(process_registry=process_registry)
     else:
         raise ValueError("execution_backend must be local or docker")
-    freedom_level = str(payload.get("freedom_level", "model_plugin"))
+    freedom_level = domain_context.freedom_level
     execution_backend.validate_freedom_level(freedom_level)
     coding = CodingAgent(
         repo_root=workspace,
@@ -765,17 +788,37 @@ def _build_default_multi_agent_graph(
     context_enabled = bool(payload.get("knowledge_context_enabled", True))
     context_builder = None
     if context_enabled:
-        knowledge_root = workspace / "docs" / "knowledge" / "nonlinear-modeling"
-        chunks = KnowledgeIngestor(roots=[knowledge_root]).ingest()
+        chunks = KnowledgeIngestor(roots=list(domain_context.knowledge_roots)).ingest()
         context_builder = PlannerContextBuilder(
             retriever=KnowledgeRetriever(chunks),
             memory_backend=memory_backend,
         )
     namespace = (
-        str(payload.get("domain", "nonlinear-modeling")),
-        str(payload.get("dataset_hash", "default")),
+        domain_context.contract.domain_id,
+        domain_context.dataset_hash,
         str(payload.get("model_family", "mixed")),
     )
+    historical_priors: list[dict[str, Any]] = []
+    if domain_context.contract.domain_id == "nonlinear-modeling":
+        historical_priors = [
+            {
+                "id": prior.id,
+                "metric_name": domain_context.contract.objective.metric,
+                "metric_value": prior.known_nmse_db,
+                "known_nmse_db": prior.known_nmse_db,
+                "parameter_count": prior.parameter_count,
+                "config": dict(prior.overrides),
+                "source": prior.source,
+            }
+            for prior in load_historical_priors(
+                workspace / "configs" / "priors" / "nonlinear-modeling.json",
+                parameter_count_max=int(
+                    payload.get("candidate_parameter_count_max", 4000)
+                ),
+            )
+        ]
+    else:
+        historical_priors = [dict(item) for item in domain_context.priors]
     runtime = MultiAgentRuntime(
         repo_root=workspace,
         model_router=router,
@@ -820,21 +863,8 @@ def _build_default_multi_agent_graph(
                 payload.get("candidate_epochs_max", 50),
             )
         ),
-        historical_priors=[
-            {
-                "id": prior.id,
-                "known_nmse_db": prior.known_nmse_db,
-                "parameter_count": prior.parameter_count,
-                "config": dict(prior.overrides),
-                "source": prior.source,
-            }
-            for prior in load_historical_priors(
-                workspace / "configs" / "priors" / "nonlinear-modeling.json",
-                parameter_count_max=int(
-                    payload.get("candidate_parameter_count_max", 4000)
-                ),
-            )
-        ],
+        historical_priors=historical_priors,
+        domain_context=domain_context,
     )
     graph = build_multi_agent_graph(
         runtime.workers(),
@@ -849,8 +879,42 @@ def _build_default_multi_agent_graph(
             if payload.get("_approval_controller") is not None
             else None
         ),
+        objective=domain_context.contract.objective,
+        checkpointer=checkpointer,
     )
     return graph
+
+
+def _resolve_multi_agent_domain_context(
+    payload: dict[str, Any],
+    workspace: Path | str = ".",
+):
+    """Resolve canonical domain identity and reject unsupported capabilities."""
+    from nonlinear_agent.domains.registry import build_default_domain_registry
+    from nonlinear_agent.domains.runtime_context import DomainRuntimeContext
+
+    registry = build_default_domain_registry()
+    requested = str(payload.get("domain") or "nonlinear-modeling")
+    plugin = registry.resolve(requested)
+    contract = registry.contract(plugin.name)
+    requested_freedom = payload.get("freedom_level")
+    freedom_level = str(
+        requested_freedom
+        or ("model_plugin" if contract.capabilities.model_plugin else "controlled")
+    )
+    if not contract.capabilities.supports(freedom_level):
+        raise ValueError(
+            f"domain {contract.domain_id} does not support freedom level {freedom_level}"
+        )
+    root = Path(workspace).resolve()
+    knowledge = root / "docs" / "knowledge" / contract.domain_id
+    return DomainRuntimeContext(
+        plugin=plugin,
+        contract=contract,
+        freedom_level=freedom_level,
+        dataset_hash=str(payload.get("dataset_hash") or plugin.dataset_fingerprint()),
+        knowledge_roots=(knowledge,) if knowledge.is_dir() else (),
+    )
 
 
 def _registered_model_catalog() -> dict[str, dict[str, Any]]:
@@ -1019,11 +1083,14 @@ def create_app(
         ) from exc
 
     root = Path(workspace)
-    app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.8.0")
+    root.mkdir(parents=True, exist_ok=True)
+    app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.9.0")
     app.state.approval_controllers = {}
+    from nonlinear_agent.control_plane import RuntimeControlPlane
     from nonlinear_agent.process_registry import ProcessRegistry
 
     app.state.process_registry = ProcessRegistry()
+    app.state.control_plane_path = root / "runtime.sqlite"
 
     # v3.6.0: process-local memory inspector backend (LangGraph InMemoryStore).
     # Action-loop runs write through the same MemoryBackend port; this
@@ -1084,6 +1151,48 @@ def create_app(
             "model_entrypoint": draft.model_entrypoint,
             "inference_sources": dict(draft.inference_sources),
             "warnings": list(draft.warnings),
+        }
+
+    @app.post("/domains/drafts/confirm")
+    async def confirm_domain_draft(body: Optional[Dict[str, Any]] = None):
+        """Confirm reviewed metadata into an immutable generated-domain package."""
+        from fastapi import HTTPException
+        from nonlinear_agent.domains.builder import (
+            build_domain_draft,
+            persist_domain_draft,
+        )
+
+        payload = dict(body or {})
+        workspace_root = root.resolve()
+        candidate_root = Path(str(payload.get("baseline_root") or "")).expanduser().resolve()
+        try:
+            candidate_root.relative_to(workspace_root)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="baseline_root must remain inside the configured workspace",
+            ) from exc
+        try:
+            draft = build_domain_draft(
+                baseline_root=candidate_root,
+                baseline_command=str(payload.get("baseline_command") or ""),
+                primary_metric=str(payload.get("primary_metric") or ""),
+                direction=str(payload.get("direction") or ""),
+                target=payload.get("target"),
+                model_entrypoint=payload.get("model_entrypoint"),
+            )
+            package = persist_domain_draft(
+                draft,
+                generated_root=workspace_root / "generated-domains",
+                confirmed_by=str(payload.get("confirmed_by") or ""),
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {
+            "status": "confirmed",
+            "domain_id": draft.contract.domain_id,
+            "package_path": package.relative_to(workspace_root).as_posix(),
+            "contract": asdict(draft.contract),
         }
 
     @app.get("/memory")
@@ -1432,25 +1541,38 @@ def create_app(
         _cancel_events[session_id] = cancel_evt
         from nonlinear_agent.approval import ApprovalController
 
+        approval_store = RuntimeControlPlane(app.state.control_plane_path)
         approval = ApprovalController(
             session_id,
             mode=str(payload.get("approval_mode", "auto")),
             timeout_seconds=float(payload.get("approval_timeout_seconds", 3600.0)),
+            control_plane=approval_store,
         )
         app.state.approval_controllers[session_id] = approval
         payload["_approval_controller"] = approval
+        checkpoint_connection = None
         try:
             if multi_agent_graph_factory is not None:
                 graph = multi_agent_graph_factory(payload)
             else:
+                import sqlite3
+                from langgraph.checkpoint.sqlite import SqliteSaver
+
+                checkpoint_connection = sqlite3.connect(
+                    str(root / "checkpoints.sqlite"), check_same_thread=False
+                )
                 graph = _build_default_multi_agent_graph(
                     root,
                     payload,
                     cancel_check=cancel_evt.is_set,
                     memory_backend=memory_backend,
                     process_registry=app.state.process_registry,
+                    checkpointer=SqliteSaver(checkpoint_connection),
                 )
         except Exception as exc:
+            if checkpoint_connection is not None:
+                checkpoint_connection.close()
+            approval_store.close()
             _cancel_events.pop(session_id, None)
             app.state.approval_controllers.pop(session_id, None)
             from fastapi import HTTPException
@@ -1463,6 +1585,9 @@ def create_app(
                 ):
                     yield chunk
             finally:
+                if checkpoint_connection is not None:
+                    checkpoint_connection.close()
+                approval_store.close()
                 _cancel_events.pop(session_id, None)
                 app.state.approval_controllers.pop(session_id, None)
 
@@ -1473,10 +1598,21 @@ def create_app(
     @app.get("/approvals/{session_id}")
     async def pending_approvals(session_id: str):
         controller = app.state.approval_controllers.get(session_id)
+        if controller is None:
+            store = RuntimeControlPlane(app.state.control_plane_path)
+            try:
+                pending = store.pending_approvals(session_id)
+            finally:
+                store.close()
+            return {
+                "session_id": session_id,
+                "mode": "review" if pending else "auto",
+                "pending": pending,
+            }
         return {
             "session_id": session_id,
-            "mode": controller.mode if controller is not None else "auto",
-            "pending": controller.pending() if controller is not None else [],
+            "mode": controller.mode,
+            "pending": controller.pending(),
         }
 
     @app.post("/approvals/{session_id}/{approval_id}/decision")
@@ -1489,7 +1625,18 @@ def create_app(
 
         controller = app.state.approval_controllers.get(session_id)
         if controller is None:
-            raise HTTPException(status_code=404, detail="run approval controller not found")
+            store = RuntimeControlPlane(app.state.control_plane_path)
+            decision = dict(body or {})
+            try:
+                return store.decide_approval(
+                    approval_id,
+                    approved=bool(decision.get("approved")),
+                    reason=str(decision.get("reason") or ""),
+                )
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail=str(exc)) from exc
+            finally:
+                store.close()
         decision = dict(body or {})
         try:
             return controller.decide(

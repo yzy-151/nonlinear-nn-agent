@@ -8,7 +8,11 @@ metadata and records exactly where each draft field came from.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import asdict
+import hashlib
+import json
 import math
+import os
 from pathlib import Path
 import re
 import shlex
@@ -113,7 +117,7 @@ def build_domain_draft(
         "Baseline command was not executed; output metrics, artifacts, and data shapes are unverified.",
         "The primary metric and optimization direction are user assertions and require reviewer confirmation.",
         "No output artifact contract was inferred from static inspection.",
-        "This draft is in-memory only; confirmation and persistence are intentionally out of scope.",
+        "This preview is not active until a reviewer confirms its immutable metadata package.",
     ]
     if entrypoint is None:
         warnings.append(
@@ -132,6 +136,66 @@ def build_domain_draft(
         inference_sources=sources,
         warnings=tuple(warnings),
     )
+
+
+def persist_domain_draft(
+    draft: DomainDraft,
+    *,
+    generated_root: Union[str, Path],
+    confirmed_by: str,
+) -> Path:
+    """Persist a confirmed draft as an immutable generated-domain revision.
+
+    The baseline tree is never modified. The revision ID is content-addressed,
+    so confirming the same reviewed draft is idempotent.
+    """
+    reviewer = str(confirmed_by or "").strip()
+    if not reviewer:
+        raise ValueError("confirmed_by must not be blank")
+    root = Path(generated_root).expanduser().resolve()
+    payload = {
+        "schema_version": 1,
+        "status": "confirmed",
+        "confirmed_by": reviewer,
+        "contract": asdict(draft.contract),
+        "baseline": {
+            "root": str(draft.baseline_root),
+            "command": draft.baseline_command,
+            "model_entrypoint": draft.model_entrypoint,
+        },
+        "inference_sources": dict(draft.inference_sources),
+        "warnings": list(draft.warnings),
+    }
+    canonical = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    revision = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+    destination = (root / draft.contract.domain_id / revision).resolve()
+    try:
+        destination.relative_to(root)
+    except ValueError as exc:
+        raise ValueError("generated domain path must remain inside generated_root") from exc
+    if destination.is_dir():
+        return destination
+
+    destination.mkdir(parents=True, exist_ok=False)
+    domain_path = destination / "domain.json"
+    temporary = destination / "domain.json.tmp"
+    temporary.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, domain_path)
+    (destination / "README.md").write_text(
+        "# Generated Domain Draft\n\n"
+        f"- Domain: `{draft.contract.domain_id}`\n"
+        f"- Revision: `{revision}`\n"
+        f"- Confirmed by: `{reviewer}`\n\n"
+        "This package records reviewed metadata only. The baseline command was "
+        "not executed during onboarding, and the baseline source tree was not modified.\n",
+        encoding="utf-8",
+    )
+    return destination
 
 
 def _validate_baseline_root(value: Union[str, Path]) -> Path:

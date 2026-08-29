@@ -1,0 +1,77 @@
+name: Real LLM Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_real_api:
+        description: "I understand this run uses the DeepSeek API and may incur cost."
+        required: true
+        default: false
+        type: boolean
+      max_cost_usd:
+        description: "Hard API cost budget in USD."
+        required: true
+        default: "0.25"
+        type: choice
+        options:
+          - "0.25"
+          - "0.50"
+          - "1.00"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-llm-eval
+  cancel-in-progress: false
+
+jobs:
+  real-llm-evaluation:
+    if: ${{ inputs.confirm_real_api }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      MPLBACKEND: Agg
+      PYTHONWARNINGS: ignore
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require configured API secret
+        shell: bash
+        run: |
+          if [ -z "$DEEPSEEK_API_KEY" ]; then
+            echo "::error::DEEPSEEK_API_KEY repository secret is not configured."
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints/ci.txt
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -c constraints/ci.txt
+          python -m pip install httpx -c constraints/ci.txt
+          python -m pip install --no-deps -e .
+      - name: Run one budget-capped real evaluation
+        run: |
+          python -m nonlinear_agent.cli multi-agent \
+            --workspace . \
+            --run-id real-llm-${{ github.run_id }} \
+            --rounds 1 \
+            --experiments-per-round 1 \
+            --token-budget 10000 \
+            --cost-budget-usd ${{ inputs.max_cost_usd }} \
+            --domain nonlinear-modeling \
+            --model deepseek-v4-flash
+      - name: Upload non-secret evaluation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-llm-evaluation-${{ github.run_id }}
+          path: runs/real-llm-${{ github.run_id }}/
+          if-no-files-found: warn
+          retention-days: 14

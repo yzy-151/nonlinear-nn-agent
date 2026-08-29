@@ -218,7 +218,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _run_multi_agent(args: argparse.Namespace) -> int:
     from datetime import datetime
 
-    from nonlinear_agent.server import _build_default_multi_agent_graph
+    from nonlinear_agent.reproducibility import write_reproducibility_manifest
+    from nonlinear_agent.server import (
+        _build_default_multi_agent_graph,
+        _resolve_multi_agent_domain_context,
+    )
     from nonlinear_agent.supervisor_graph import run_multi_agent_graph
 
     workspace = Path(args.workspace).resolve()
@@ -254,6 +258,26 @@ def _run_multi_agent(args: argparse.Namespace) -> int:
     result_path.write_text(
         json.dumps(result, ensure_ascii=False, indent=2, default=str),
         encoding="utf-8",
+    )
+    domain_context = _resolve_multi_agent_domain_context(payload, workspace)
+    write_reproducibility_manifest(
+        run_dir / "reproducibility.json",
+        domain_contract=domain_context.contract,
+        seed=int(payload.get("seed", 0)),
+        budget={
+            "rounds": args.rounds,
+            "experiments_per_round": args.experiments_per_round,
+            "token_budget": args.token_budget,
+            "cost_budget_usd": args.cost_budget_usd,
+        },
+        outcome={
+            "status": result.get("status"),
+            "result_count": len(result.get("exploration_outcomes", [])),
+            "failure_count": len(result.get("failures", [])),
+            "terminal": result.get("terminal", {}),
+        },
+        latency_ms=None,
+        cost_usd=None,
     )
     summary = {
         "run_id": run_id,

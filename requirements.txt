@@ -6,9 +6,11 @@ pyyaml
 scipy
 torch
 langgraph>=0.2,<2
+langgraph-checkpoint-sqlite>=3,<4
 reportlab>=4,<5
 transformers>=4,<6
 pymupdf>=1.23,<2
+pdfplumber>=0.11,<1
 
 fastapi
 uvicorn

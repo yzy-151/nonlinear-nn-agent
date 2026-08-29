@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nonlinear-nn-agent"
-version = "4.8.0"
+version = "4.9.0"
 description = "LLM-driven Agent Harness Runtime for nonlinear-system modeling experiments."
 requires-python = ">=3.9"
 dependencies = [
@@ -17,13 +17,14 @@ dependencies = [
   "fastapi",
   "uvicorn",
   "langgraph>=0.2,<2",
+  "langgraph-checkpoint-sqlite>=3,<4",
   "reportlab>=4,<5",
 ]
 
 [project.optional-dependencies]
 retrieval = ["transformers>=4,<6"]
 postgres = ["psycopg[binary]>=3,<4"]
-pdf-test = ["pymupdf>=1.23,<2"]
+pdf-test = ["pymupdf>=1.23,<2", "pdfplumber>=0.11,<1"]
 
 [project.scripts]
 nonlinear-agent = "nonlinear_agent.cli:main"
