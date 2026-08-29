@@ -2,9 +2,13 @@
 
 面向真实机器学习实验的 Domain-driven Agent Harness。系统允许 LLM 设计实验与生成模型候选，同时由确定性运行时负责契约校验、容器化执行、指标复核、失败恢复、人工审核和证据报告。
 
-当前版本：`v4.9.1`。
+当前版本：`v4.9.2`。
 
-![Domain Builder Web 工作台](docs/assets/ui/v4.9.1-domain-builder.png)
+![Domain 驱动的 Multi-Agent 工作台](docs/assets/ui/v4.9.2-domain-multiagent-ready.png)
+
+原有完整操作动图继续保留，用于查看节点运行、事件流和结果面板的连续交互：
+
+![Nonlinear NN Agent Operations Console 演示](docs/assets/ui/v4.8.0-operations-demo.gif)
 
 ## 系统定位
 
@@ -31,8 +35,8 @@
 
 | 能力 | 工程实现 | 真实性边界 |
 | --- | --- | --- |
-| Domain Builder | AST 静态分析 `argparse`、源码哈希和输出写入点；生成五类结构化契约 | Preview/confirm 不导入、不执行用户代码；动态配置会进入 warning |
-| DomainRegistry | fail-closed 解析 `DomainContract`、主指标、优化方向、capability 与 freedom level | 未注册 Domain 不回退到 nonlinear 默认实现 |
+| Domain Builder | AST 静态分析 `argparse`、源码哈希和输出写入点；一键分解后人工确认目标、指标、方向、可调字段与产物 | 分解不执行代码；启用时可显式运行可信本地验证 |
+| DomainRegistry | fail-closed 解析内置域与已确认的生成域，统一主指标、优化方向、capability 与 freedom level | 未注册 Domain 不回退到 nonlinear 默认实现 |
 | Multi-Agent | PlanAgent → PlanGate → CodingAgent → ExecutionAgent → WritingAgent；失败分支有界回到 Plan | LLM 负责研究决策，训练/评测/产物口径由运行时约束 |
 | 双轨候选 | 开放模型插件 + 注册模型锚点；受控搜索可锁定模型族和参数字段 | 固定锚点提供性能下界，不冒充 LLM 从零设计结果 |
 | Knowledge / Memory | 白名单知识检索、typed episodic memory、历史最优和失败事实带 provenance 注入 | 未进入 citation allowlist 的引用由 PlanGate 拒绝 |
@@ -58,7 +62,7 @@ python agent.py serve --host 127.0.0.1 --port 8000
 python scripts/run_tests.py full
 ```
 
-打开 `http://127.0.0.1:8000/?view=domainbuilder` 可进入 Domain Builder。真实模型调用从 `.env.local` 或环境变量读取 `DEEPSEEK_API_KEY`；密钥不得写入命令、配置、trace 或 Git。
+打开 `http://127.0.0.1:8000/?view=domainbuilder` 可进入 Domain Builder。[完整前端操作指导书](docs/guides/domain-builder-multi-agent.md)覆盖从 Baseline 分解到真实 Multi-Agent 结果的点击路径。真实模型调用从 `.env.local` 或环境变量读取 `DEEPSEEK_API_KEY`；密钥不得写入命令、配置、trace 或 Git。
 
 ## Baseline 自动接入
 
@@ -69,7 +73,12 @@ python scripts/run_tests.py full
 - 主指标名称
 - 优化方向 `minimize` 或 `maximize`
 
-可选提供目标值和模型入口。Web UI 与 API 使用同一条后端链路：
+可选提供目标值和模型入口。Web UI 将后端能力收敛为两个用户动作：
+
+1. **一键分解 Baseline**：静态分析并展示待确认契约；字段错误直接标注到输入框。
+2. **确认、验证并启用**：按开关执行可信本地验证，生成内容寻址包并立即注册到 Multi-Agent Domain 下拉框。
+
+底层 API 仍可独立调用：
 
 ```http
 POST /domains/drafts
@@ -88,7 +97,7 @@ artifact_contract.json
 README.md
 ```
 
-`/verify` 是显式的 trusted-local 执行步骤，返回 backend、`security_boundary=false`、耗时、metrics、artifact、stdout 与 stderr。可复现案例位于 [`examples/domain_onboarding/`](examples/domain_onboarding/README.md)：
+`/verify` 是显式的 trusted-local 执行步骤，返回 backend、`security_boundary=false`、耗时、metrics、artifact、stdout 与 stderr。确认后的包由 `GeneratedBaselineDomain` 适配成标准 `DomainPlugin`：PlanAgent 只能在审核过的设计空间中选择配置，ExecutionAgent 通过注册的 `run_baseline` 工具执行，结果按该域自己的 metric、direction 和 target 判断。可复现案例位于 [`examples/domain_onboarding/`](examples/domain_onboarding/README.md)：
 
 ```powershell
 python examples/domain_onboarding/run_demo.py
@@ -102,7 +111,7 @@ python examples/domain_onboarding/run_demo.py
 | 受控搜索 | Plan → Whitelist Guard → Train → Reflection | 在成熟模型族内锁定或开放指定参数 |
 | Agent Planner | Planner → Tool Call → Runtime → Observation → Reflection | 展示单 Agent 工具循环与事实回传 |
 | Fixed Workflow | Config → Train → Verify → Report | 确定性基线与 Harness 回归 |
-| Domain Builder | Baseline → Static Analysis → Review → Confirm → Verify | 把新 Baseline 转成可注册 Domain |
+| Domain Builder | Baseline → 一键分解 → 人工确认 → 验证并启用 | 把新 Baseline 转成 Multi-Agent 可直接选择的 Domain |
 
 节点图的控制流、产物流和反馈流使用不同端口。运行节点显示流动描边，当前连线显示方向动画；切换模式后节点、连线、耗时和 artifact 状态不会丢失。
 

@@ -1,7 +1,7 @@
 import { classifyEvent, formatConsole, normalizeEvent } from "/ui/event_view_model.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { events: [], selected: null, currentRunId: null, controller: null, approvalTimer: null, currentApproval: null, experiments: [], finalEvaluation: null, terminalStatus: null, runMode: null, runConfig: {}, graphMode: "multiagent", graphSnapshots: {}, domainDraftPayload: null, coding: { candidates: 0, passed: 0, failed: 0, attempts: 0 } };
+const state = { events: [], selected: null, currentRunId: null, controller: null, approvalTimer: null, currentApproval: null, experiments: [], finalEvaluation: null, terminalStatus: null, runMode: null, runConfig: {}, domains: [], selectedDomain: null, graphMode: "multiagent", graphSnapshots: {}, domainDraftPayload: null, activatedDomainId: null, coding: { candidates: 0, passed: 0, failed: 0, attempts: 0 } };
 const titles = { multiagent: "Multi-Agent 运行", controlled: "受控模型搜索", agent: "Agent Planner", workflow: "Fixed Workflow", domainbuilder: "Domain Builder", experiments: "实验策略对照", benchmark: "Benchmark 评估", memory: "Memory Inspector", reports: "报告与产物", diagnostics: "运行诊断" };
 const CONTROLLED_DEFAULT_FIELDS = new Set(["feature_mode", "memory_depth", "mp_order_count", "hidden_units", "spline_knots", "epochs", "learning_rate", "optimizer"]);
 
@@ -19,6 +19,7 @@ function setView(view) {
   });
   document.querySelectorAll(".control-view").forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === view));
   document.querySelectorAll(".mode-node").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
+  $("domainBuilderResult").classList.toggle("hidden", view !== "domainbuilder" || !state.domainDraftPayload);
   if (WORKFLOW_GRAPHS[view]) renderWorkflowGraph(view);
   $("viewTitle").textContent = titles[view] || view;
   $("sidebar").classList.remove("open");
@@ -112,7 +113,10 @@ function updatePreview(raw) {
 
 function bestExperiment() {
   const all = [...state.experiments, ...(state.finalEvaluation ? [state.finalEvaluation] : [])];
-  return all.filter((item) => item.status === "completed" && Number.isFinite(Number(item.metrics?.nmse_db))).sort((a, b) => Number(a.metrics.nmse_db) - Number(b.metrics.nmse_db))[0];
+  const objective = objectiveForRun();
+  const rows = all.filter((item) => item.status === "completed" && Number.isFinite(Number(item.metrics?.[objective.metric])));
+  rows.sort((a, b) => (objective.direction === "maximize" ? -1 : 1) * (Number(a.metrics[objective.metric]) - Number(b.metrics[objective.metric])));
+  return rows[0];
 }
 
 function domainBuilderPayload() {
@@ -128,11 +132,86 @@ function domainBuilderPayload() {
   };
 }
 
+function clearDomainErrors() {
+  document.querySelectorAll("[data-db-field]").forEach((item) => item.classList.remove("invalid"));
+  document.querySelectorAll("[data-db-field] .field-error").forEach((item) => { item.textContent = ""; });
+  $("dbFieldErrors").classList.add("hidden");
+  $("dbFieldErrors").textContent = "";
+}
+
+function showDomainErrors(errors) {
+  clearDomainErrors();
+  Object.entries(errors).forEach(([field, message]) => {
+    const wrapper = document.querySelector(`[data-db-field="${field}"]`);
+    if (!wrapper) return;
+    wrapper.classList.add("invalid");
+    const target = wrapper.querySelector(".field-error");
+    if (target) target.textContent = message;
+  });
+  const messages = Object.values(errors);
+  if (messages.length) {
+    $("dbFieldErrors").textContent = `请修正 ${messages.length} 项：${messages.join("；")}`;
+    $("dbFieldErrors").classList.remove("hidden");
+  }
+}
+
+function validateDomainBuilderForm(requireReviewer = false) {
+  const payload = domainBuilderPayload();
+  const errors = {};
+  if (!payload.baseline_root) errors.baseline_root = "请选择项目工作区内的 Baseline 根目录。";
+  if (!payload.baseline_command) errors.baseline_command = "请输入可在 Baseline 根目录执行的命令，例如 python train.py。";
+  if (!payload.primary_metric) errors.primary_metric = "主指标不能为空；它应与 metrics JSON 中的数字字段一致。";
+  else if (!/^[A-Za-z][A-Za-z0-9_.-]*$/.test(payload.primary_metric)) errors.primary_metric = "主指标只能包含字母、数字、下划线、点和连字符，并以字母开头。";
+  if ($("dbTarget").value.trim() && !Number.isFinite(payload.target)) errors.target = "目标值必须是有效数字。";
+  if (requireReviewer && !$("dbReviewer").value.trim()) errors.confirmed_by = "请输入确认人，用于记录是谁审核了目标和契约。";
+  showDomainErrors(errors);
+  return Object.keys(errors).length ? null : payload;
+}
+
 async function postJson(url, body) {
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || `${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const detail = Array.isArray(data.detail)
+      ? data.detail.map((item) => item.msg || JSON.stringify(item)).join("; ")
+      : (data.detail || `${response.status} ${response.statusText}`);
+    throw new Error(detail);
+  }
   return data;
+}
+
+function objectiveForRun() {
+  return state.runConfig.objective || state.selectedDomain?.objective || { metric: "nmse_db", direction: "minimize", target: null, unit: "dB" };
+}
+
+function metricText(value, unit = "") {
+  if (!Number.isFinite(Number(value))) return "-";
+  return `${Number(value).toFixed(4)}${unit ? ` ${unit}` : ""}`;
+}
+
+function applyMultiAgentDomain(domain) {
+  if (!domain) return;
+  state.selectedDomain = domain;
+  const objective = domain.objective || {};
+  const fields = Object.keys(domain.design_space || {});
+  $("maObjectiveMetric").textContent = `${objective.metric || "-"}${objective.unit ? ` (${objective.unit})` : ""}`;
+  $("maDirection").textContent = objective.direction === "maximize" ? "maximize · 越大越好" : "minimize · 越小越好";
+  $("maFreedomLevel").textContent = (domain.freedom_levels || []).join(" / ") || "unsupported";
+  $("maTunableFields").textContent = fields.length ? fields.join(", ") : "固定 Baseline 配置";
+  $("maThresholdLabel").textContent = `目标 ${objective.metric || "metric"}${objective.unit ? ` (${objective.unit})` : ""}`;
+  if (objective.target != null) $("maThreshold").value = objective.target;
+  $("maGoal").value = `Optimize ${objective.metric} (${objective.direction}) for domain ${domain.display_name}. Respect the reviewed design space and produce an evidence-grounded report.`;
+}
+
+async function refreshDomainCatalog(selectDomainId = null) {
+  const response = await fetch("/domains");
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.detail || "DomainRegistry 加载失败");
+  state.domains = data.domains || [];
+  const previous = selectDomainId || $("maDomain").value || "nonlinear-modeling";
+  $("maDomain").innerHTML = state.domains.map((domain) => `<option value="${esc(domain.domain_id)}">${esc(domain.display_name)} · ${esc(domain.objective?.metric || "metric")} · ${domain.source === "generated" ? "已分解" : "内置"}</option>`).join("");
+  if (state.domains.some((domain) => domain.domain_id === previous)) $("maDomain").value = previous;
+  applyMultiAgentDomain(state.domains.find((domain) => domain.domain_id === $("maDomain").value) || state.domains[0]);
 }
 
 function renderDomainDraft(data) {
@@ -146,7 +225,8 @@ function renderDomainDraft(data) {
   $("dbSummary").innerHTML = [
     ["domain_id", data.contract?.domain_id], ["entry script", analysis.entry_script || "not inferred"],
     ["objective", `${objective.metric || "-"} · ${objective.direction || "-"}`], ["target", objective.target ?? "not set"],
-    ["config fields", fields.length], ["artifacts", artifacts.length],
+    ["observations", (data.contract?.observations || []).map((item) => item.name).join(", ") || "-"],
+    ["tunable fields", fields.length], ["artifacts", artifacts.length],
   ].map(([name, value]) => metricCell(name, value)).join("");
   $("dbConfigFields").innerHTML = fields.length ? `<table class="r-table"><tr><th>Field</th><th>Type</th><th>Default</th><th>CLI value</th><th>Source</th></tr>${fields.map((field) => `<tr><td>${esc(field.name)}</td><td>${esc(field.value_type)}</td><td>${esc(field.default ?? "-")}</td><td>${esc(field.command_value ?? "-")}</td><td>${esc(field.source)}</td></tr>`).join("")}</table>` : '<p class="field-note">未从 argparse 静态发现配置字段。</p>';
   $("dbContracts").innerHTML = `<dl class="domain-contract-list"><dt>Tool call</dt><dd><code>${esc(data.baseline_command)}</code></dd><dt>Metric artifact</dt><dd><code>${esc(analysis.metric_artifact || "unresolved")}</code></dd>${artifacts.map((item) => `<dt>${esc(item.kind)} · ${esc(item.name)}</dt><dd><code>${esc(item.path)}</code>${item.required ? " · required" : ""}</dd>`).join("")}</dl>`;
@@ -169,7 +249,8 @@ async function previewDomainDraft() {
   setGraphRunning("baseline", "domainbuilder");
   setEdgeState("baseline-analysis", "active", "domainbuilder");
   try {
-    const payload = domainBuilderPayload();
+    const payload = validateDomainBuilderForm(false);
+    if (!payload) return;
     const data = await postJson("/domains/drafts", payload);
     state.domainDraftPayload = payload;
     completeGraphNode("baseline", "baseline-analysis", "domainbuilder");
@@ -178,8 +259,13 @@ async function previewDomainDraft() {
     renderDomainDraft(data);
     completeGraphNode("static_analysis", "analysis-review", "domainbuilder");
     updateGraphNode("contract_review", "review", { label: "REVIEW" }, "domainbuilder");
-    $("dbConfirmBtn").disabled = false;
-    $("dbVerifyBtn").disabled = false;
+    const metricNameMismatch = (data.analysis?.warnings || []).some((warning) => String(warning).includes("was not found in the output-writing code"));
+    if (!data.analysis?.metric_artifact || metricNameMismatch) {
+      showDomainErrors({ primary_metric: `未在 Baseline 的输出写入代码中找到指标“${payload.primary_metric}”。请确认它与 metrics JSON 的数字字段完全一致，例如 nmse_db，而不是 NMSE。` });
+      $("dbConfirmBtn").disabled = true;
+    } else {
+      $("dbConfirmBtn").disabled = false;
+    }
   } catch (error) {
     updateGraphNode("static_analysis", "failed", { label: "FAILED" }, "domainbuilder");
     $("dbResultTitle").textContent = "静态分析失败";
@@ -189,44 +275,41 @@ async function previewDomainDraft() {
 }
 
 async function confirmDomainDraft() {
-  if (!state.domainDraftPayload) return;
+  const payload = validateDomainBuilderForm(true);
+  if (!payload || !state.domainDraftPayload) return;
   const button = $("dbConfirmBtn");
   button.disabled = true;
+  const original = button.textContent;
+  button.textContent = "正在验证并启用...";
   updateGraphNode("contract_review", "complete", { label: "APPROVED" }, "domainbuilder");
   setEdgeState("review-confirm", "active", "domainbuilder");
   setGraphRunning("confirm_package", "domainbuilder");
   try {
-    const data = await postJson("/domains/drafts/confirm", { ...state.domainDraftPayload, confirmed_by: $("dbReviewer").value.trim() });
+    let verification = null;
+    if ($("dbVerifyOnEnable").checked) {
+      verification = await postJson("/domains/drafts/verify", { ...payload, run_id: `ui-domain-${Date.now()}`, timeout_seconds: number("dbTimeout") });
+      renderDomainVerification(verification);
+      completeGraphNode("verify_baseline", "verify-ready", "domainbuilder");
+    }
+    const data = await postJson("/domains/drafts/confirm", { ...payload, confirmed_by: $("dbReviewer").value.trim() });
     setEdgeState("review-confirm", "complete", "domainbuilder");
     completeGraphNode("confirm_package", "confirm-verify", "domainbuilder");
+    completeGraphNode("domain_ready", null, "domainbuilder");
     $("dbPackageBody").innerHTML = `<p><code>${esc(data.package_path)}</code></p><div class="artifact-pills">${(data.package_files || []).map((name) => `<span>${esc(name)}</span>`).join("")}</div>`;
     $("dbPackage").classList.remove("hidden");
     $("dbResultStatus").textContent = "CONFIRMED";
     $("dbResultStatus").className = "badge success";
+    state.activatedDomainId = data.domain_id;
+    await refreshDomainCatalog(data.domain_id);
+    $("dbUseDomainBtn").classList.remove("hidden");
   } catch (error) {
     updateGraphNode("confirm_package", "failed", { label: "FAILED" }, "domainbuilder");
     $("dbPackageBody").innerHTML = `<p class="ev-failure">${esc(error)}</p>`;
     $("dbPackage").classList.remove("hidden");
+  } finally {
     button.disabled = false;
+    button.textContent = original;
   }
-}
-
-async function verifyDomainDraft() {
-  const payload = state.domainDraftPayload || domainBuilderPayload();
-  const button = $("dbVerifyBtn");
-  button.disabled = true;
-  setEdgeState("confirm-verify", "active", "domainbuilder");
-  setGraphRunning("verify_baseline", "domainbuilder");
-  try {
-    const data = await postJson("/domains/drafts/verify", { ...payload, run_id: `ui-domain-${Date.now()}`, timeout_seconds: number("dbTimeout") });
-    renderDomainVerification(data);
-    completeGraphNode("verify_baseline", "verify-ready", "domainbuilder");
-    completeGraphNode("domain_ready", null, "domainbuilder");
-  } catch (error) {
-    updateGraphNode("verify_baseline", "failed", { label: "FAILED" }, "domainbuilder");
-    $("dbVerificationBody").innerHTML = `<p class="ev-failure">${esc(error)}</p>`;
-    $("dbVerification").classList.remove("hidden");
-  } finally { button.disabled = false; }
 }
 
 const WORKFLOW_GRAPHS = {
@@ -604,12 +687,18 @@ function renderRunSummary() {
   const rejected = rows.filter((item) => item.status === "rejected").length;
   const failed = rows.filter((item) => !["completed", "rejected"].includes(item.status)).length;
   const searchFailed = state.experiments.filter((item) => item.status !== "completed").length;
-  const threshold = Number(state.runConfig.nmse_threshold_db);
-  const hits = completed.filter((item) => Number.isFinite(Number(item.metrics?.nmse_db)) && Number(item.metrics.nmse_db) <= threshold).length;
-  const searchHits = searchCompleted.filter((item) => Number.isFinite(Number(item.metrics?.nmse_db)) && Number(item.metrics.nmse_db) <= threshold).length;
+  const objective = objectiveForRun();
+  const threshold = Number(objective.target);
+  const targetHit = (item) => {
+    const value = Number(item.metrics?.[objective.metric]);
+    if (!Number.isFinite(value) || !Number.isFinite(threshold)) return false;
+    return objective.direction === "maximize" ? value >= threshold : value <= threshold;
+  };
+  const hits = completed.filter(targetHit).length;
+  const searchHits = searchCompleted.filter(targetHit).length;
   const cards = state.runMode === "multiagent"
     ? [["generated_candidates", state.coding.candidates], ["coding_gate_pass", `${state.coding.passed}/${state.coding.candidates}`], ["search_completed", `${searchCompleted.length}/${state.experiments.length}`], ["search_failed", searchFailed], ["search_target_hits", searchHits], ["repair_attempts", state.coding.attempts], ["final_evaluation", state.finalEvaluation?.status || "pending"]]
-    : [["experiments_total", rows.length], ["completed", completed.length], ["rejected_by_guard", rejected], ["runtime_failed", failed], ["target_hits", hits], ["target_nmse_db", Number.isFinite(threshold) ? threshold : "-"]];
+    : [["experiments_total", rows.length], ["completed", completed.length], ["rejected_by_guard", rejected], ["runtime_failed", failed], ["target_hits", hits], [`target_${objective.metric}`, Number.isFinite(threshold) ? threshold : "-"]];
   $("runSummary").innerHTML = cards.map(([name, value]) => `<div><small>${esc(name)}</small><b>${esc(value)}</b></div>`).join("");
   $("runSummary").classList.remove("hidden");
 }
@@ -618,15 +707,20 @@ function renderRunResults(raw) {
   const payload = raw.payload || {};
   if (!state.experiments.length && !state.finalEvaluation && raw.event_type !== "multi_agent_terminal") return;
   const rows = [...state.experiments, ...(state.finalEvaluation ? [state.finalEvaluation] : [])];
+  const objective = objectiveForRun();
+  const unit = objective.unit || "";
   if (rows.length) {
-    $("multiExperimentTable").innerHTML = `<table class="r-table"><tr><th>Experiment</th><th>Stage</th><th>Model</th><th>Status</th><th>NMSE</th><th>Gain vs input</th><th>Params</th></tr>${rows.map((item) => `<tr><td>${esc(item.experiment_id)}</td><td>${esc(item.evaluation_kind)}</td><td>${esc(item.model_type)}</td><td>${esc(item.status)}</td><td>${item.metrics?.nmse_db == null ? "-" : `${Number(item.metrics.nmse_db).toFixed(3)} dB`}</td><td>${item.metrics?.nmse_improvement_db == null ? "-" : `${Number(item.metrics.nmse_improvement_db).toFixed(2)} dB`}</td><td>${esc(item.metrics?.parameter_count ?? "-")}</td></tr>`).join("")}</table>`;
+    $("multiExperimentTable").innerHTML = `<table class="r-table"><tr><th>Experiment</th><th>Stage</th><th>Model / Config</th><th>Status</th><th>${esc(objective.metric)}</th><th>Target hit</th><th>Params</th></tr>${rows.map((item) => { const value = item.metrics?.[objective.metric]; const hit = Number.isFinite(Number(value)) && Number.isFinite(Number(objective.target)) && (objective.direction === "maximize" ? Number(value) >= Number(objective.target) : Number(value) <= Number(objective.target)); return `<tr><td>${esc(item.experiment_id)}</td><td>${esc(item.evaluation_kind)}</td><td>${esc(item.model_type)}</td><td>${esc(item.status)}</td><td>${metricText(value, unit)}</td><td>${hit ? "YES" : "-"}</td><td>${esc(item.metrics?.parameter_count ?? "-")}</td></tr>`; }).join("")}</table>`;
     $("multiExperimentTable").classList.remove("hidden");
   }
   const best = bestExperiment();
   if (best) {
-    $("chipNmse").textContent = `${Number(best.metrics.nmse_db).toFixed(2)} dB`;
-    $("chipBase").textContent = best.metrics.baseline_nmse_db == null ? "-" : `${Number(best.metrics.baseline_nmse_db).toFixed(2)} dB`;
-    $("chipGain").textContent = best.metrics.nmse_improvement_db == null ? "-" : `${Number(best.metrics.nmse_improvement_db).toFixed(2)} dB`;
+    $("chipMetricLabel").textContent = `best_${objective.metric}`;
+    $("chipBaseLabel").textContent = "objective_direction";
+    $("chipGainLabel").textContent = `target_${objective.metric}`;
+    $("chipNmse").textContent = metricText(best.metrics[objective.metric], unit);
+    $("chipBase").textContent = objective.direction;
+    $("chipGain").textContent = metricText(objective.target, unit);
     $("chipParams").textContent = best.metrics.parameter_count ?? "-";
     $("resultTitle").textContent = state.runMode === "controlled" ? "受控搜索总体结果" : (state.finalEvaluation ? "Multi-Agent 终评与总体结果" : "Multi-Agent 总体结果");
   }
@@ -748,7 +842,10 @@ $("stopBtn").addEventListener("click", async () => {
 
 $("maBtn").addEventListener("click", () => {
   const runId = `ui-multi-${Date.now()}`;
-  streamRun(`/multi-agent/${runId}/events`, { provider: "deepseek", approval_mode: $("approvalMode").value, goal: $("maGoal").value, idea_plan_model: $("maPlanModel").value, coding_model: $("maCodeModel").value, writing_model: $("maWriteModel").value, max_replans: number("maReplans"), nmse_threshold_db: number("maThreshold"), token_budget: number("maTokens"), cost_budget_usd: number("maCost"), rounds: number("maRounds"), experiments_per_round: number("maExperiments"), final_evaluation: $("maFinalEvaluation").checked, knowledge_context_enabled: $("knowledgeContextEnabled").checked, knowledge_top_k: number("knowledgeTopK"), domain: "nonlinear-modeling", dataset_hash: "default", model_family: "mixed" }, $("maBtn"), runId);
+  const domain = state.domains.find((item) => item.domain_id === $("maDomain").value);
+  if (!domain) { appendEvent({ event_type: "error", error: "请先选择可用 Domain。" }); return; }
+  const freedom = (domain.freedom_levels || [])[0];
+  streamRun(`/multi-agent/${runId}/events`, { provider: "deepseek", approval_mode: $("approvalMode").value, goal: $("maGoal").value, idea_plan_model: $("maPlanModel").value, coding_model: $("maCodeModel").value, writing_model: $("maWriteModel").value, max_replans: number("maReplans"), objective_target: number("maThreshold"), nmse_threshold_db: domain.objective?.metric === "nmse_db" ? number("maThreshold") : -35, token_budget: number("maTokens"), cost_budget_usd: number("maCost"), rounds: number("maRounds"), experiments_per_round: number("maExperiments"), final_evaluation: $("maFinalEvaluation").checked, knowledge_context_enabled: $("knowledgeContextEnabled").checked, knowledge_top_k: number("knowledgeTopK"), domain: $("maDomain").value, freedom_level: freedom, objective: { ...domain.objective, target: number("maThreshold") }, dataset_hash: "default", model_family: "mixed" }, $("maBtn"), runId);
 });
 $("csBtn").addEventListener("click", () => {
   const runId = `ui-controlled-${Date.now()}`;
@@ -765,7 +862,12 @@ $("agBtn").addEventListener("click", () => {
 $("wfBtn").addEventListener("click", () => { const runId = $("wfSid").value.trim() || "ui-demo-001"; streamRun(`/runs/${encodeURIComponent(runId)}/events`, { goal: $("wfGoal").value, epochs: number("wfEp"), nmse_threshold_db: number("wfThr"), timeout_seconds: number("wfTo") }, $("wfBtn"), runId); });
 $("dbPreviewBtn").addEventListener("click", previewDomainDraft);
 $("dbConfirmBtn").addEventListener("click", confirmDomainDraft);
-$("dbVerifyBtn").addEventListener("click", verifyDomainDraft);
+$("dbUseDomainBtn").addEventListener("click", () => {
+  if (state.activatedDomainId) $("maDomain").value = state.activatedDomainId;
+  applyMultiAgentDomain(state.domains.find((domain) => domain.domain_id === $("maDomain").value));
+  setView("multiagent");
+});
+$("maDomain").addEventListener("change", () => applyMultiAgentDomain(state.domains.find((domain) => domain.domain_id === $("maDomain").value)));
 $("bmBtn").addEventListener("click", () => streamRun("/benchmark/events", { timeout_seconds: number("bmTo"), nmse_threshold_db: number("bmThr") }, $("bmBtn"), "benchmark"));
 $("agentTaskBtn").addEventListener("click", () => streamRun("/agent-benchmark/events", { attempts: 1 }, $("agentTaskBtn"), "agent-benchmark"));
 $("cmpBtn").addEventListener("click", () => { const count = number("cmpSeeds"); const seeds = Array.from({ length: count }, (_, index) => [7, 17, 29, 43, 61][index] || 7 + index * 10); streamRun("/compare/events", { domain: $("cmpDom").value, workspace: ".", llm_provider: "deepseek", timeout_seconds: number("cmpTo"), parameter_count_max: number("cmpPm"), nmse_threshold_db: number("cmpThr"), seeds, trial_budget: number("cmpBudget"), methods: ["random_search", "optuna_tpe", "llm_direct", "llm_program_reflection"], plan: $("cmpPlan").value }, $("cmpBtn"), "comparison"); });
@@ -819,6 +921,7 @@ $("cmpLoadBtn").addEventListener("click", () => loadCompareSummary(true));
 
 const initialView = new URLSearchParams(location.search).get("view") || new URLSearchParams(location.search).get("tab") || document.documentElement.dataset.defaultView;
 setView(initialView === "compare" ? "experiments" : initialView);
+refreshDomainCatalog().catch((error) => appendEvent({ event_type: "error", error: `DomainRegistry: ${error}` }));
 loadTuneFields($("agDom").value);
 loadControlledFields();
 loadMatFiles();

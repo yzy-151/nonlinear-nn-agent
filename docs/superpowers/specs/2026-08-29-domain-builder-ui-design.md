@@ -33,5 +33,13 @@ Preview 结果分四组展示：可调配置字段、Objective/metric、Tool con
 1. API 测试覆盖 preview、confirm、verify 与错误路径。
 2. 前端测试检查第五模式、输入控件、节点图、结果容器和请求函数。
 3. 浏览器从主工作区启动服务，一键跑通示例 baseline，无控制台错误，桌面和窄屏无页面级横向溢出。
+
+## v4.9.2 可执行域闭环
+
+Domain Builder 不再是孤立的文件生成器。用户点击“一键分解”后先看到可编辑的目标确认摘要，包括主指标、优化方向、目标值、可调字段、观察量和必需产物；点击“确认、验证并启用”后，服务自动执行可信本地验证并把内容寻址包注册为 `GeneratedBaselineDomain`。字段错误必须显示在对应输入框下方，并给出可直接修正的中文原因。
+
+Multi-Agent 启动表单从 `/domains` 动态读取内置域与生成域。选择域后，指标标签、单位、优化方向、目标默认值、能力等级和可调字段同步刷新；请求携带 canonical `domain_id`、`objective_target` 与 `freedom_level`。运行时再次从 `DomainRegistry` 解析同一契约，禁止回退到 NMSE 或 nonlinear 默认域。生成域采用 `controlled` 自由度，由通用 baseline adapter 将 PlanAgent 的结构化 config 映射回已审核命令并收集声明的 metric/artifact。
+
+浏览器验收必须使用真实 DeepSeek API，按“Baseline -> 一键分解 -> 人工确认语义 -> 验证并启用 -> Multi-Agent 选择新域 -> 运行 -> 查看指标与产物”的完整用户路径执行一次。
 4. 三个 `.drawio` 可在 diagrams.net 编辑，对应 SVG/PNG 非空且文字不溢出。
 5. 本地完整回归通过；GitHub Linux Offline CI 安装 Chromium 与中文字体后通过；Docker sandbox job 通过。

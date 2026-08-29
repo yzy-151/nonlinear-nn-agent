@@ -45,3 +45,35 @@
 - [x] 在 Linux CI 安装 Chromium 与 CJK 字体，配置报告渲染器使用可用浏览器。
 - [x] 运行示例、API/UI 定向测试、完整回归、浏览器验收和图像检查。
 - [x] 更新验收数字，提交 `version/v4.9.1-domain-builder-ui`，推送并快进 main。
+
+### Task 5: Generated Domain Runtime Adapter
+
+**Files:** `src/nonlinear_agent/domains/generated.py`、`src/nonlinear_agent/domains/registry.py`、`tests/test_domain_registry.py`
+
+- [x] 从已确认 `domain.json` 和 schema 恢复 `DomainContract`、设计空间与 baseline 命令。
+- [x] 通过域自有 `run_baseline` 工具执行结构化候选并返回动态主指标和 artifacts。
+- [x] 扫描 `generated-domains` 最新 revision，未知域继续 fail closed。
+
+### Task 6: Guided One-click Onboarding
+
+**Files:** `src/nonlinear_agent/server.py`、`src/nonlinear_agent/web/index.html`、`src/nonlinear_agent/web/app.js`、`src/nonlinear_agent/web/styles.css`
+
+- [x] 增加字段级中文校验与 API 错误映射。
+- [x] 将三个按钮收敛为“一键分解”和“确认、验证并启用”。
+- [x] 确认后刷新 Domain catalog，并提供跳转 Multi-Agent 的明确入口。
+
+### Task 7: Domain-driven Multi-Agent UI
+
+**Files:** `src/nonlinear_agent/server.py`、`src/nonlinear_agent/web/index.html`、`src/nonlinear_agent/web/app.js`、`tests/test_web_ui.py`
+
+- [x] Multi-Agent 动态选择内置域和生成域。
+- [x] 根据契约显示 metric、unit、direction、target、freedom level 和 tunable fields。
+- [x] 结果表按当前 objective 排序和判定 target hit，不再写死 NMSE。
+
+### Task 8: Human E2E And Delivery
+
+**Files:** `README.md`、`docs/guides/domain-builder-multi-agent.md`
+
+- [x] 恢复 README 动态 GIF，并保留新版 Domain Builder 截图。
+- [x] 使用浏览器和真实 DeepSeek API 完成一轮新域 Multi-Agent。
+- [x] 记录实际点击路径、结果、错误排查与产物入口，发布 version 分支并同步 main。

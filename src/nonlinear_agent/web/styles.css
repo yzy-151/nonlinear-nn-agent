@@ -313,6 +313,17 @@ details { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12
 
 /* Domain Builder review workspace */
 .domain-builder-actions { margin-top: 18px; }
+.domain-context-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 8px 0 16px; border: 1px solid var(--border); background: var(--border); }
+.domain-context-card > div { min-width: 0; padding: 10px; background: var(--panel); }
+.domain-context-card small, .domain-context-card b { display: block; overflow-wrap: anywhere; }
+.domain-context-card small { color: var(--muted); font: 9px/1.4 var(--mono); text-transform: uppercase; }
+.domain-context-card b { margin-top: 4px; color: var(--text); font-size: 12px; }
+.form-field { min-width: 0; }
+.field-hint, .field-error { display: block; margin-top: 5px; font: 10px/1.45 var(--sans); }
+.field-hint { color: var(--muted); }
+.field-error { color: #ff8f8f; }
+.form-field.invalid input, .form-field.invalid textarea { border-color: #e45b5b; box-shadow: 0 0 0 1px rgba(228, 91, 91, .25); }
+.form-error-summary { margin-top: 12px; padding: 10px 12px; border-left: 3px solid #e45b5b; background: rgba(228, 91, 91, .08); color: #ffb3b3; font-size: 11px; line-height: 1.6; }
 .domain-builder-result > section, .domain-builder-result > .domain-grid { padding: 14px; border-top: 1px solid var(--border); }
 .domain-builder-result h3 { margin-bottom: 10px; color: #a9bdd0; }
 .domain-summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--border); }

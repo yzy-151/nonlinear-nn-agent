@@ -80,7 +80,7 @@ class WebUITest(unittest.TestCase):
         ):
             self.assertIn(f'data-view="{view}"', html)
 
-    def test_domain_builder_exposes_preview_confirm_and_verify_workflow(self):
+    def test_domain_builder_exposes_guided_one_click_workflow(self):
         html = render_home_page()
         script = read_web_asset("app.js")
 
@@ -92,7 +92,8 @@ class WebUITest(unittest.TestCase):
             "dbTarget",
             "dbPreviewBtn",
             "dbConfirmBtn",
-            "dbVerifyBtn",
+            "dbVerifyOnEnable",
+            "dbFieldErrors",
             "domainBuilderResult",
         ):
             self.assertIn(f'id="{element_id}"', html)
@@ -104,9 +105,29 @@ class WebUITest(unittest.TestCase):
             self.assertIn(endpoint, script)
         self.assertIn("renderDomainDraft", script)
         self.assertIn("renderDomainVerification", script)
+        self.assertIn("validateDomainBuilderForm", script)
+        self.assertIn("refreshDomainCatalog", script)
         self.assertIn("domainbuilder: {", script)
         self.assertIn("python train.py --width 8 --activation spline", html)
         self.assertNotIn('id="dbBaselineCommand">python train.py --epochs', html)
+        self.assertNotIn('id="dbVerifyBtn"', html)
+
+    def test_multi_agent_uses_dynamic_domain_contract(self):
+        html = render_home_page()
+        script = read_web_asset("app.js")
+
+        for element_id in (
+            "maDomain",
+            "maObjectiveMetric",
+            "maDirection",
+            "maThresholdLabel",
+            "maFreedomLevel",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn('domain: $("maDomain").value', script)
+        self.assertIn("applyMultiAgentDomain", script)
+        self.assertIn("objective_target", script)
+        self.assertNotIn('domain: "nonlinear-modeling"', script)
 
     def test_controlled_search_exposes_model_and_parameter_whitelists(self):
         html = render_home_page()
@@ -250,6 +271,7 @@ class WebUITest(unittest.TestCase):
         self.assertIn("snapshot.nodes", script)
         self.assertIn("snapshot.edges", script)
         self.assertNotIn("state.graphPreviousRole = null;\n  const edges", script)
+        self.assertIn('view !== "domainbuilder" || !state.domainDraftPayload', script)
 
     def test_graph_ports_name_real_handoff_artifacts(self):
         script = read_web_asset("app.js")
