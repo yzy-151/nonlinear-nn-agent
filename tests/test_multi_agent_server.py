@@ -3,11 +3,58 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 
 from tests.test_supervisor_e2e import _plan
 
 
 class TestMultiAgentServer(unittest.TestCase):
+    def test_verify_domain_draft_runs_reviewed_baseline_and_returns_evidence(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("fastapi test dependencies unavailable")
+        from nonlinear_agent.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "verified-domain"
+            baseline.mkdir()
+            (baseline / "train.py").write_text(
+                """import argparse
+import json
+from pathlib import Path
+parser = argparse.ArgumentParser()
+parser.add_argument('--metrics-out', default='outputs/metrics.json')
+args = parser.parse_args()
+path = Path(args.metrics_out)
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps({'score': 0.91}), encoding='utf-8')
+""",
+                encoding="utf-8",
+            )
+            response = TestClient(create_app(root)).post(
+                "/domains/drafts/verify",
+                json={
+                    "baseline_root": baseline.name,
+                    "baseline_command": (
+                        f"{sys.executable} train.py --metrics-out outputs/metrics.json"
+                    ),
+                    "primary_metric": "score",
+                    "direction": "maximize",
+                    "target": 0.9,
+                    "run_id": "verify-api",
+                },
+            )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["status"], "completed")
+        self.assertEqual(body["backend"], "trusted_local")
+        self.assertFalse(body["security_boundary"])
+        self.assertEqual(body["metrics"]["score"], 0.91)
+        self.assertEqual(body["artifacts"], ["outputs/metrics.json"])
+
     def test_confirm_domain_draft_persists_inside_generated_domains(self):
         try:
             from fastapi.testclient import TestClient

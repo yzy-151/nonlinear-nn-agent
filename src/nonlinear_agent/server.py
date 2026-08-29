@@ -1122,9 +1122,11 @@ def create_app(
         from nonlinear_agent.domains.builder import build_domain_draft
 
         payload = dict(body or {})
-        baseline_root = Path(str(payload.get("baseline_root") or ""))
-        candidate_root = baseline_root.expanduser().resolve()
         workspace_root = root.resolve()
+        baseline_root = Path(str(payload.get("baseline_root") or "")).expanduser()
+        candidate_root = (
+            baseline_root if baseline_root.is_absolute() else workspace_root / baseline_root
+        ).resolve()
         try:
             candidate_root.relative_to(workspace_root)
         except ValueError as exc:
@@ -1141,7 +1143,7 @@ def create_app(
                 target=payload.get("target"),
                 model_entrypoint=payload.get("model_entrypoint"),
             )
-        except (ValueError, FileNotFoundError) as exc:
+        except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {
             "status": "review_required",
@@ -1165,7 +1167,10 @@ def create_app(
 
         payload = dict(body or {})
         workspace_root = root.resolve()
-        candidate_root = Path(str(payload.get("baseline_root") or "")).expanduser().resolve()
+        baseline_root = Path(str(payload.get("baseline_root") or "")).expanduser()
+        candidate_root = (
+            baseline_root if baseline_root.is_absolute() else workspace_root / baseline_root
+        ).resolve()
         try:
             candidate_root.relative_to(workspace_root)
         except ValueError as exc:
@@ -1187,7 +1192,7 @@ def create_app(
                 generated_root=workspace_root / "generated-domains",
                 confirmed_by=str(payload.get("confirmed_by") or ""),
             )
-        except (ValueError, FileNotFoundError) as exc:
+        except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {
             "status": "confirmed",
@@ -1196,6 +1201,46 @@ def create_app(
             "package_files": sorted(path.name for path in package.iterdir()),
             "contract": asdict(draft.contract),
         }
+
+    @app.post("/domains/drafts/verify")
+    async def verify_domain_draft(body: Optional[Dict[str, Any]] = None):
+        """Explicitly run a trusted baseline and return contract evidence."""
+        from fastapi import HTTPException
+        from nonlinear_agent.domains.builder import (
+            build_domain_draft,
+            verify_domain_baseline,
+        )
+
+        payload = dict(body or {})
+        workspace_root = root.resolve()
+        baseline_root = Path(str(payload.get("baseline_root") or "")).expanduser()
+        candidate_root = (
+            baseline_root if baseline_root.is_absolute() else workspace_root / baseline_root
+        ).resolve()
+        try:
+            candidate_root.relative_to(workspace_root)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400,
+                detail="baseline_root must remain inside the configured workspace",
+            ) from exc
+        try:
+            draft = build_domain_draft(
+                baseline_root=candidate_root,
+                baseline_command=str(payload.get("baseline_command") or ""),
+                primary_metric=str(payload.get("primary_metric") or ""),
+                direction=str(payload.get("direction") or ""),
+                target=payload.get("target"),
+                model_entrypoint=payload.get("model_entrypoint"),
+            )
+            result = verify_domain_baseline(
+                draft,
+                run_id=str(payload.get("run_id") or "domain-baseline-verification"),
+                timeout_seconds=float(payload.get("timeout_seconds") or 120.0),
+            )
+        except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return asdict(result)
 
     @app.get("/memory")
     async def memory_inspector():

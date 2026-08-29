@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="Codex" version="24.7.17" type="device">
+  <diagram id="nonlinear-agent-async-sequence" name="ASYNC RUNTIME SEQUENCE">
+    <mxGraphModel dx="2600" dy="1500" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;ASYNC RUNTIME SEQUENCE&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;Baseline onboarding 与 Multi-Agent 长任务的异步时序、持久审核和失败恢复&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontFamily=Segoe UI;fontSize=36;fontColor=#162D3F;align=left;" vertex="1" parent="1">
+          <mxGeometry x="70" y="35" width="2460" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="section_0" value="&lt;b&gt;A · Domain Onboarding&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#EBF9F2;opacity=45;strokeColor=#288465;strokeWidth=2;fontFamily=Segoe UI;fontSize=17;fontColor=#288465;align=left;verticalAlign=top;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="190" width="2500" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="section_1" value="&lt;b&gt;B · Durable Multi-Agent Run&lt;/b&gt;" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#F6F1FF;opacity=45;strokeColor=#7052B2;strokeWidth=2;fontFamily=Segoe UI;fontSize=17;fontColor=#7052B2;align=left;verticalAlign=top;spacing=14;" vertex="1" parent="1">
+          <mxGeometry x="50" y="700" width="2500" height="570" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;1 · User / Web&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;提交 Baseline 路径、命令、metric 与 direction&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF6FF;strokeColor=#2D70A6;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="90" y="260" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;2 · FastAPI&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;校验 workspace 路径边界&lt;br&gt;POST /domains/drafts&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF6FF;strokeColor=#2D70A6;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="500" y="260" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;3 · Static Analyzer&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;AST / argparse / writes&lt;br&gt;不 import、不执行&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="910" y="260" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="&lt;b&gt;4 · Human Review&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;检查字段、工具、产物、警告&lt;br&gt;确认 confirmed_by&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFF7E1;strokeColor=#BA7D16;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="260" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="&lt;b&gt;5 · Domain Package&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;内容寻址生成 immutable contracts&lt;br&gt;可选 trusted-local verify&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="260" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="a6" value="&lt;b&gt;6 · DomainRegistry&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;注册 capabilities / freedom level&lt;br&gt;供运行时解析&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="2180" y="260" width="330" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" value="&lt;b&gt;7 · POST run + SSE&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;创建 run owner&lt;br&gt;客户端持续接收事件&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF6FF;strokeColor=#2D70A6;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="90" y="800" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="&lt;b&gt;8 · Checkpoint / HITL&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;role 前保存 round、budget、owner&lt;br&gt;审核可跨进程恢复&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFF7E1;strokeColor=#BA7D16;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="500" y="800" width="370" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;9 · Plan + Code&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;消费知识、memory 与失败事实&lt;br&gt;输出 plan / candidate package&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F1FF;strokeColor=#7052B2;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="930" y="800" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" value="&lt;b&gt;10 · Sandbox Execute&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;ToolRegistry 派发&lt;br&gt;容器限额、timeout、强制 kill&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFF7E1;strokeColor=#BA7D16;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1380" y="800" width="390" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" value="&lt;b&gt;11 · Evidence&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Evaluator 固定口径复核&lt;br&gt;metrics / PSD / trace&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1830" y="800" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b6" value="&lt;b&gt;12 · Writing / Terminal&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;EvidenceBundle 约束报告&lt;br&gt;SSE 返回唯一终态&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F1FF;strokeColor=#7052B2;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=21;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="2240" y="800" width="300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="feedback" value="&lt;b&gt;Failure recovery&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:17px'&gt;失败仅提取事实 → checkpoint → 下一轮 Plan；不让 Reflection 替 LLM 写策略&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F1FF;strokeColor=#7052B2;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=22;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="930" y="1110" width="800" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="cancel" value="&lt;b&gt;Cancellation path&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:17px'&gt;用户取消 → FastAPI 校验 run owner → 终止容器进程树 → checkpoint 写入 cancelled 终态&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFEFF0;strokeColor=#BE4854;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=22;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="90" y="1300" width="1050" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="a2" target="a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_2" value="draft" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="a3" target="a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_3" value="confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="a4" target="a5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="a5" target="a6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b1" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b2" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_7" value="tool call" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b3" target="b4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_8" value="artifacts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b4" target="b5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_9" value="EvidenceBundle" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b5" target="b6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_10" value="failed / below target" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7052B2;strokeWidth=4;dashed=1;dashPattern=10 8;endArrow=block;endFill=1;fontSize=14;fontColor=#7052B2;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b5" target="feedback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_11" value="replan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#7052B2;strokeWidth=4;dashed=1;dashPattern=10 8;endArrow=block;endFill=1;fontSize=14;fontColor=#7052B2;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="feedback" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge_12" value="cancel" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#BE4854;strokeWidth=4;dashed=1;dashPattern=10 8;endArrow=block;endFill=1;fontSize=14;fontColor=#BE4854;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="b1" target="cancel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

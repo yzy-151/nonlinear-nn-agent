@@ -141,6 +141,10 @@ _CN_FONT_CANDIDATES = (
     r"C:\Windows\Fonts\simhei.ttf",
     r"C:\Windows\Fonts\simsun.ttc",
     r"C:\Windows\Fonts\msyh.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/arphic/uming.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/System/Library/Fonts/PingFang.ttc",
 )
 
 
@@ -154,7 +158,10 @@ def _register_cn_font() -> str:
             name = f"CN-{Path(path).stem}"
             pdfmetrics.registerFont(TTFont(name, path))
             return name
-    return "Helvetica"
+    raise RuntimeError(
+        "No CJK font found for PDF rendering. Install WenQuanYi/Noto CJK fonts "
+        "or provide a supported system font."
+    )
 
 
 def render_task_pdf(

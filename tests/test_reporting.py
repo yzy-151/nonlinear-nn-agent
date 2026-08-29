@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import threading
 import time
@@ -162,6 +163,15 @@ class TestPDFRenderer(unittest.TestCase):
 
 
 class TestHtmlToPdfLifecycle(unittest.TestCase):
+    def test_browser_discovery_honors_explicit_cross_platform_override(self):
+        from nonlinear_agent.reporting.html_pdf import _find_chromium_executable
+
+        with tempfile.TemporaryDirectory() as td:
+            browser = Path(td) / "chromium"
+            browser.write_text("browser", encoding="utf-8")
+            with patch.dict(os.environ, {"NNAGENT_BROWSER_PATH": str(browser)}):
+                self.assertEqual(_find_chromium_executable(), str(browser))
+
     def test_profile_lives_until_delayed_pdf_is_written(self):
         from nonlinear_agent.reporting.html_pdf import html_to_pdf
 

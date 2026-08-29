@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -9,6 +10,22 @@ from nonlinear_agent.web_ui import read_web_asset, render_home_page
 
 
 class WebUITest(unittest.TestCase):
+    def test_architecture_assets_are_editable_and_exported(self):
+        asset_root = PROJECT_ROOT / "docs" / "assets" / "architecture"
+        expected = {
+            "nonlinear-agent-executive": "Domain Builder",
+            "nonlinear-agent-system": "DomainRegistry",
+            "nonlinear-agent-async-sequence": "Checkpoint / HITL",
+        }
+        for slug, marker in expected.items():
+            drawio = asset_root / f"{slug}.drawio"
+            ET.parse(drawio)
+            self.assertIn(marker, drawio.read_text(encoding="utf-8"))
+            for suffix in (".svg", ".png"):
+                export = asset_root / f"{slug}{suffix}"
+                self.assertTrue(export.is_file())
+                self.assertGreater(export.stat().st_size, 1000)
+
     def test_home_page_uses_external_assets(self):
         html = render_home_page()
 
@@ -54,6 +71,7 @@ class WebUITest(unittest.TestCase):
             "controlled",
             "agent",
             "workflow",
+            "domainbuilder",
             "experiments",
             "benchmark",
             "memory",
@@ -61,6 +79,34 @@ class WebUITest(unittest.TestCase):
             "diagnostics",
         ):
             self.assertIn(f'data-view="{view}"', html)
+
+    def test_domain_builder_exposes_preview_confirm_and_verify_workflow(self):
+        html = render_home_page()
+        script = read_web_asset("app.js")
+
+        for element_id in (
+            "dbBaselineRoot",
+            "dbBaselineCommand",
+            "dbMetric",
+            "dbDirection",
+            "dbTarget",
+            "dbPreviewBtn",
+            "dbConfirmBtn",
+            "dbVerifyBtn",
+            "domainBuilderResult",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+        for endpoint in (
+            '"/domains/drafts"',
+            '"/domains/drafts/confirm"',
+            '"/domains/drafts/verify"',
+        ):
+            self.assertIn(endpoint, script)
+        self.assertIn("renderDomainDraft", script)
+        self.assertIn("renderDomainVerification", script)
+        self.assertIn("domainbuilder: {", script)
+        self.assertIn("python train.py --width 8 --activation spline", html)
+        self.assertNotIn('id="dbBaselineCommand">python train.py --epochs', html)
 
     def test_controlled_search_exposes_model_and_parameter_whitelists(self):
         html = render_home_page()

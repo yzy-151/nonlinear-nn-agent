@@ -1,8 +1,8 @@
 import { classifyEvent, formatConsole, normalizeEvent } from "/ui/event_view_model.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { events: [], selected: null, currentRunId: null, controller: null, approvalTimer: null, currentApproval: null, experiments: [], finalEvaluation: null, terminalStatus: null, runMode: null, runConfig: {}, graphMode: "multiagent", graphSnapshots: {}, coding: { candidates: 0, passed: 0, failed: 0, attempts: 0 } };
-const titles = { multiagent: "Multi-Agent 运行", controlled: "受控模型搜索", agent: "Agent Planner", workflow: "Fixed Workflow", experiments: "实验策略对照", benchmark: "Benchmark 评估", memory: "Memory Inspector", reports: "报告与产物", diagnostics: "运行诊断" };
+const state = { events: [], selected: null, currentRunId: null, controller: null, approvalTimer: null, currentApproval: null, experiments: [], finalEvaluation: null, terminalStatus: null, runMode: null, runConfig: {}, graphMode: "multiagent", graphSnapshots: {}, domainDraftPayload: null, coding: { candidates: 0, passed: 0, failed: 0, attempts: 0 } };
+const titles = { multiagent: "Multi-Agent 运行", controlled: "受控模型搜索", agent: "Agent Planner", workflow: "Fixed Workflow", domainbuilder: "Domain Builder", experiments: "实验策略对照", benchmark: "Benchmark 评估", memory: "Memory Inspector", reports: "报告与产物", diagnostics: "运行诊断" };
 const CONTROLLED_DEFAULT_FIELDS = new Set(["feature_mode", "memory_depth", "mp_order_count", "hidden_units", "spline_knots", "epochs", "learning_rate", "optimizer"]);
 
 function esc(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char])); }
@@ -115,6 +115,120 @@ function bestExperiment() {
   return all.filter((item) => item.status === "completed" && Number.isFinite(Number(item.metrics?.nmse_db))).sort((a, b) => Number(a.metrics.nmse_db) - Number(b.metrics.nmse_db))[0];
 }
 
+function domainBuilderPayload() {
+  const target = $("dbTarget").value.trim();
+  const modelEntrypoint = $("dbEntrypoint").value.trim();
+  return {
+    baseline_root: $("dbBaselineRoot").value.trim(),
+    baseline_command: $("dbBaselineCommand").value.trim(),
+    primary_metric: $("dbMetric").value.trim(),
+    direction: $("dbDirection").value,
+    target: target === "" ? null : Number(target),
+    model_entrypoint: modelEntrypoint || null,
+  };
+}
+
+async function postJson(url, body) {
+  const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || `${response.status} ${response.statusText}`);
+  return data;
+}
+
+function renderDomainDraft(data) {
+  const analysis = data.analysis || {};
+  const objective = data.contract?.objective || {};
+  const fields = analysis.config_fields || [];
+  const artifacts = analysis.artifacts || [];
+  $("dbResultTitle").textContent = data.contract?.display_name || "Domain draft";
+  $("dbResultStatus").textContent = "REVIEW REQUIRED";
+  $("dbResultStatus").className = "badge warning";
+  $("dbSummary").innerHTML = [
+    ["domain_id", data.contract?.domain_id], ["entry script", analysis.entry_script || "not inferred"],
+    ["objective", `${objective.metric || "-"} · ${objective.direction || "-"}`], ["target", objective.target ?? "not set"],
+    ["config fields", fields.length], ["artifacts", artifacts.length],
+  ].map(([name, value]) => metricCell(name, value)).join("");
+  $("dbConfigFields").innerHTML = fields.length ? `<table class="r-table"><tr><th>Field</th><th>Type</th><th>Default</th><th>CLI value</th><th>Source</th></tr>${fields.map((field) => `<tr><td>${esc(field.name)}</td><td>${esc(field.value_type)}</td><td>${esc(field.default ?? "-")}</td><td>${esc(field.command_value ?? "-")}</td><td>${esc(field.source)}</td></tr>`).join("")}</table>` : '<p class="field-note">未从 argparse 静态发现配置字段。</p>';
+  $("dbContracts").innerHTML = `<dl class="domain-contract-list"><dt>Tool call</dt><dd><code>${esc(data.baseline_command)}</code></dd><dt>Metric artifact</dt><dd><code>${esc(analysis.metric_artifact || "unresolved")}</code></dd>${artifacts.map((item) => `<dt>${esc(item.kind)} · ${esc(item.name)}</dt><dd><code>${esc(item.path)}</code>${item.required ? " · required" : ""}</dd>`).join("")}</dl>`;
+  const sources = Object.entries(data.inference_sources || {}).map(([key, value]) => `<li><b>${esc(key)}</b><span>${esc(value)}</span></li>`).join("");
+  const warnings = (data.warnings || []).map((warning) => `<li>${esc(warning)}</li>`).join("");
+  $("dbWarnings").innerHTML = `<div class="domain-review-columns"><div><h4>Inference sources</h4><ul>${sources || "<li>none</li>"}</ul></div><div><h4>Warnings</h4><ul class="warning-list">${warnings || "<li>none</li>"}</ul></div></div>`;
+  $("domainBuilderResult").classList.remove("hidden");
+}
+
+function renderDomainVerification(data) {
+  $("dbVerificationBody").innerHTML = `<div class="domain-summary">${metricCell("status", data.status)}${metricCell("backend", data.backend)}${metricCell("security_boundary", data.security_boundary)}${metricCell("elapsed_seconds", Number(data.elapsed_seconds || 0).toFixed(3))}</div><div class="domain-review-columns"><div><h4>Metrics</h4><pre>${esc(JSON.stringify(data.metrics || {}, null, 2))}</pre></div><div><h4>Artifacts</h4><ul>${(data.artifacts || []).map((path) => `<li><code>${esc(path)}</code></li>`).join("") || "<li>none</li>"}</ul></div></div><details><summary>stdout / stderr</summary><pre>${esc([data.stdout, data.stderr].filter(Boolean).join("\n") || "no process output")}</pre></details>`;
+  $("dbVerification").classList.remove("hidden");
+}
+
+async function previewDomainDraft() {
+  const button = $("dbPreviewBtn");
+  const original = button.innerHTML;
+  button.disabled = true;
+  button.textContent = "正在静态分析...";
+  setGraphRunning("baseline", "domainbuilder");
+  setEdgeState("baseline-analysis", "active", "domainbuilder");
+  try {
+    const payload = domainBuilderPayload();
+    const data = await postJson("/domains/drafts", payload);
+    state.domainDraftPayload = payload;
+    completeGraphNode("baseline", "baseline-analysis", "domainbuilder");
+    setGraphRunning("static_analysis", "domainbuilder");
+    setEdgeState("analysis-review", "active", "domainbuilder");
+    renderDomainDraft(data);
+    completeGraphNode("static_analysis", "analysis-review", "domainbuilder");
+    updateGraphNode("contract_review", "review", { label: "REVIEW" }, "domainbuilder");
+    $("dbConfirmBtn").disabled = false;
+    $("dbVerifyBtn").disabled = false;
+  } catch (error) {
+    updateGraphNode("static_analysis", "failed", { label: "FAILED" }, "domainbuilder");
+    $("dbResultTitle").textContent = "静态分析失败";
+    $("dbWarnings").innerHTML = `<p class="ev-failure">${esc(error)}</p>`;
+    $("domainBuilderResult").classList.remove("hidden");
+  } finally { button.disabled = false; button.innerHTML = original; }
+}
+
+async function confirmDomainDraft() {
+  if (!state.domainDraftPayload) return;
+  const button = $("dbConfirmBtn");
+  button.disabled = true;
+  updateGraphNode("contract_review", "complete", { label: "APPROVED" }, "domainbuilder");
+  setEdgeState("review-confirm", "active", "domainbuilder");
+  setGraphRunning("confirm_package", "domainbuilder");
+  try {
+    const data = await postJson("/domains/drafts/confirm", { ...state.domainDraftPayload, confirmed_by: $("dbReviewer").value.trim() });
+    setEdgeState("review-confirm", "complete", "domainbuilder");
+    completeGraphNode("confirm_package", "confirm-verify", "domainbuilder");
+    $("dbPackageBody").innerHTML = `<p><code>${esc(data.package_path)}</code></p><div class="artifact-pills">${(data.package_files || []).map((name) => `<span>${esc(name)}</span>`).join("")}</div>`;
+    $("dbPackage").classList.remove("hidden");
+    $("dbResultStatus").textContent = "CONFIRMED";
+    $("dbResultStatus").className = "badge success";
+  } catch (error) {
+    updateGraphNode("confirm_package", "failed", { label: "FAILED" }, "domainbuilder");
+    $("dbPackageBody").innerHTML = `<p class="ev-failure">${esc(error)}</p>`;
+    $("dbPackage").classList.remove("hidden");
+    button.disabled = false;
+  }
+}
+
+async function verifyDomainDraft() {
+  const payload = state.domainDraftPayload || domainBuilderPayload();
+  const button = $("dbVerifyBtn");
+  button.disabled = true;
+  setEdgeState("confirm-verify", "active", "domainbuilder");
+  setGraphRunning("verify_baseline", "domainbuilder");
+  try {
+    const data = await postJson("/domains/drafts/verify", { ...payload, run_id: `ui-domain-${Date.now()}`, timeout_seconds: number("dbTimeout") });
+    renderDomainVerification(data);
+    completeGraphNode("verify_baseline", "verify-ready", "domainbuilder");
+    completeGraphNode("domain_ready", null, "domainbuilder");
+  } catch (error) {
+    updateGraphNode("verify_baseline", "failed", { label: "FAILED" }, "domainbuilder");
+    $("dbVerificationBody").innerHTML = `<p class="ev-failure">${esc(error)}</p>`;
+    $("dbVerification").classList.remove("hidden");
+  } finally { button.disabled = false; }
+}
+
 const WORKFLOW_GRAPHS = {
   multiagent: {
     nodes: [
@@ -153,6 +267,23 @@ const WORKFLOW_GRAPHS = {
   workflow: {
     nodes: [["start","Fixed Workflow Run","确定性请求与固定工具链",410,12,180,70,"start",{output:"workflow_request.json"}],["generate_config","Generate Config","解析并冻结配置",35,150,155,112,"agent",{input:"workflow_request.json",output:"config.yaml"}],["run_training","Run Training","固定训练入口",245,150,155,112,"agent",{input:"config.yaml",output:"checkpoint.pt",artifact:"metrics.json"}],["verify_artifacts","Verify Artifacts","指标与文件复核",455,150,155,112,"gate",{input:"metrics.json",output:"verified_artifacts.json"}],["write_report","Write Report","摘要与证据报告",665,150,155,112,"agent",{input:"verified_artifacts.json",output:"summary.md",artifact:"report.pdf"}],["result","Result","产物下载",855,150,115,112,"result",{input:"report.pdf",artifact:"report.pdf"}]],
     edges: [["start-config","control","M500 82 C500 112 112 112 112 150","workflow_request.json",285,103],["config-training","artifact","M190 206 C210 206 225 206 245 206","config.yaml",190,195],["training-verify","artifact","M400 206 C420 206 435 206 455 206","metrics.json",400,195],["verify-report","control","M610 206 C630 206 645 206 665 206","verified_artifacts.json",598,195],["report-result","artifact","M820 206 C835 206 840 206 855 206","report.pdf",815,195]],
+  },
+  domainbuilder: {
+    nodes: [
+      ["baseline", "Baseline", "代码、CLI 与输出约定", 24, 150, 145, 112, "start", { output: "baseline source" }],
+      ["static_analysis", "Static Analysis", "AST · argparse · 文件写入", 205, 150, 150, 112, "agent", { input: "baseline source", output: "analysis.json", artifact: "config schema" }],
+      ["contract_review", "Contract Review", "指标 · 工具 · 产物 · 风险", 395, 150, 150, 112, "gate", { input: "analysis.json", output: "domain draft" }],
+      ["confirm_package", "Confirm Package", "人工确认与内容寻址", 585, 150, 150, 112, "gate", { input: "domain draft", output: "domain package", artifact: "domain.json" }],
+      ["verify_baseline", "Verify Baseline", "可信本地执行与证据核验", 775, 150, 165, 112, "agent", { input: "domain package", output: "verification.json", artifact: "metrics.json" }],
+      ["domain_ready", "Domain Ready", "结构化契约可注册", 775, 320, 165, 72, "result", { input: "verification.json", artifact: "generated-domains/" }],
+    ],
+    edges: [
+      ["baseline-analysis", "control", "M169 206 C181 206 193 206 205 206", "source files", 187, 195],
+      ["analysis-review", "artifact", "M355 206 C368 206 382 206 395 206", "analysis.json", 375, 195],
+      ["review-confirm", "control", "M545 206 C558 206 572 206 585 206", "reviewed draft", 565, 195],
+      ["confirm-verify", "artifact", "M735 206 C748 206 762 206 775 206", "domain package", 755, 195],
+      ["verify-ready", "artifact", "M857 262 C857 282 857 300 857 320", "verification.json", 864, 292],
+    ],
   },
 };
 
@@ -632,6 +763,9 @@ $("agBtn").addEventListener("click", () => {
   streamRun(`/agent/${runId}/events`, { provider: $("agProv").value, goal: $("agGoal").value, max_rounds: number("agRnd"), max_experiments: number("agExp"), parameter_count_max: number("agPm"), nmse_threshold_db: number("agThr"), timeout_seconds: number("agTo"), artifact_dir: null, domain: $("agDom").value, enabled_fields: enabled, data_file: $("agData").value }, $("agBtn"), runId);
 });
 $("wfBtn").addEventListener("click", () => { const runId = $("wfSid").value.trim() || "ui-demo-001"; streamRun(`/runs/${encodeURIComponent(runId)}/events`, { goal: $("wfGoal").value, epochs: number("wfEp"), nmse_threshold_db: number("wfThr"), timeout_seconds: number("wfTo") }, $("wfBtn"), runId); });
+$("dbPreviewBtn").addEventListener("click", previewDomainDraft);
+$("dbConfirmBtn").addEventListener("click", confirmDomainDraft);
+$("dbVerifyBtn").addEventListener("click", verifyDomainDraft);
 $("bmBtn").addEventListener("click", () => streamRun("/benchmark/events", { timeout_seconds: number("bmTo"), nmse_threshold_db: number("bmThr") }, $("bmBtn"), "benchmark"));
 $("agentTaskBtn").addEventListener("click", () => streamRun("/agent-benchmark/events", { attempts: 1 }, $("agentTaskBtn"), "agent-benchmark"));
 $("cmpBtn").addEventListener("click", () => { const count = number("cmpSeeds"); const seeds = Array.from({ length: count }, (_, index) => [7, 17, 29, 43, 61][index] || 7 + index * 10); streamRun("/compare/events", { domain: $("cmpDom").value, workspace: ".", llm_provider: "deepseek", timeout_seconds: number("cmpTo"), parameter_count_max: number("cmpPm"), nmse_threshold_db: number("cmpThr"), seeds, trial_budget: number("cmpBudget"), methods: ["random_search", "optuna_tpe", "llm_direct", "llm_program_reflection"], plan: $("cmpPlan").value }, $("cmpBtn"), "comparison"); });
