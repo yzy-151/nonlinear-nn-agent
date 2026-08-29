@@ -167,6 +167,29 @@ report_path.write_text(f'# Result\\n\\nNMSE: {score} dB\\n', encoding='utf-8')
             {"outputs/metrics.json", "outputs/report.md"},
         )
 
+    def test_wrong_metric_name_is_reported_as_filename_only_inference(self) -> None:
+        train = self.root / "train.py"
+        train.write_text(
+            "import json\nfrom pathlib import Path\n"
+            "Path('metrics.json').write_text(json.dumps({'nmse_db': -40.0}))\n",
+            encoding="utf-8",
+        )
+
+        draft = build_domain_draft(
+            self.root,
+            "python train.py",
+            "NMSE",
+            "minimize",
+            target=-40.0,
+        )
+
+        self.assertTrue(
+            any(
+                "primary metric NMSE was not found" in warning
+                for warning in draft.analysis.warnings
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

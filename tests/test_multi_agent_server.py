@@ -86,6 +86,65 @@ path.write_text(json.dumps({'score': 0.91}), encoding='utf-8')
             self.assertIn("tool_contract.json", body["package_files"])
             self.assertFalse((baseline / "domain.json").exists())
 
+    def test_domain_catalog_includes_generated_domain_and_dynamic_objective(self):
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("fastapi test dependencies unavailable")
+        from nonlinear_agent.server import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "quality-domain"
+            baseline.mkdir()
+            client = TestClient(create_app(root))
+            confirmed = client.post(
+                "/domains/drafts/confirm",
+                json={
+                    "baseline_root": baseline.name,
+                    "baseline_command": "python train.py",
+                    "primary_metric": "quality_score",
+                    "direction": "maximize",
+                    "target": 0.9,
+                    "confirmed_by": "reviewer",
+                },
+            )
+            catalog = client.get("/domains").json()["domains"]
+
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        generated = next(item for item in catalog if item["domain_id"] == "quality-domain")
+        self.assertEqual(generated["objective"]["metric"], "quality_score")
+        self.assertEqual(generated["objective"]["direction"], "maximize")
+        self.assertEqual(generated["freedom_levels"], ["controlled"])
+
+    def test_generated_domain_resolves_for_multi_agent_from_workspace(self):
+        from nonlinear_agent.domains.builder import build_domain_draft, persist_domain_draft
+        from nonlinear_agent.server import _resolve_multi_agent_domain_context
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "quality-domain"
+            baseline.mkdir()
+            draft = build_domain_draft(
+                baseline,
+                "python train.py",
+                "quality_score",
+                "maximize",
+                target=0.9,
+            )
+            persist_domain_draft(
+                draft,
+                generated_root=root / "generated-domains",
+                confirmed_by="reviewer",
+            )
+
+            context = _resolve_multi_agent_domain_context(
+                {"domain": "quality-domain"}, root
+            )
+
+        self.assertEqual(context.contract.objective.metric, "quality_score")
+        self.assertEqual(context.freedom_level, "controlled")
+
     def test_resolves_canonical_domain_context_for_multi_agent(self):
         from nonlinear_agent.server import _resolve_multi_agent_domain_context
 

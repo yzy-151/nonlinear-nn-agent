@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from nonlinear_agent.domains.contracts import (
@@ -60,7 +61,7 @@ class DomainRegistry:
         return tuple(sorted(self._domains))
 
 
-def build_default_domain_registry() -> DomainRegistry:
+def build_default_domain_registry(workspace: Path | str | None = None) -> DomainRegistry:
     from nonlinear_agent.domains.nonlinear_modeling import NonlinearModelingDomain
     from nonlinear_agent.domains.pim_cancellation import PIMCancellationDomain
     from nonlinear_agent.domains.register_config import RegisterConfigDomain
@@ -125,7 +126,31 @@ def build_default_domain_registry() -> DomainRegistry:
             required_artifacts=(ArtifactSpec("metrics", "metrics.json", "json"),),
         ),
     )
+    if workspace is not None:
+        _register_generated_domains(registry, Path(workspace))
     return registry
+
+
+def _register_generated_domains(registry: DomainRegistry, workspace: Path) -> None:
+    from nonlinear_agent.domains.generated import GeneratedBaselineDomain
+
+    generated_root = workspace.resolve() / "generated-domains"
+    if not generated_root.is_dir():
+        return
+    domain_roots = sorted(path for path in generated_root.iterdir() if path.is_dir())
+    for domain_root in domain_roots:
+        revisions = sorted(
+            (path for path in domain_root.iterdir() if (path / "domain.json").is_file()),
+            key=lambda path: (path.stat().st_mtime_ns, path.name),
+            reverse=True,
+        )
+        for package in revisions:
+            try:
+                domain = GeneratedBaselineDomain(package, workspace)
+                registry.register(domain, contract=domain.domain_contract())
+                break
+            except (ValueError, OSError, KeyError, TypeError):
+                continue
 
 
 def _canonical_id(value: object) -> str:

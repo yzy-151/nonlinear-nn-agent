@@ -839,6 +839,7 @@ class MultiAgentRuntime:
                 "domain execution missing required artifacts: "
                 + ", ".join(missing_artifacts)
             )
+        artifacts = list(dict.fromkeys(artifacts))
         payload = {
             "status": "completed",
             "classification": "ok",

@@ -383,7 +383,7 @@ async def stream_agent_events(
             return
 
         # ── 加载 domain（空/未知 → 默认非线性建模，保证 prompt 契约）──
-        domain = _load_domain(domain_name)
+        domain = _load_domain(domain_name, root)
         if enabled_fields is not None or allowed_models is not None:
             from nonlinear_agent.domains.filtered import FilteredDomain
 
@@ -893,10 +893,20 @@ def _resolve_multi_agent_domain_context(
     from nonlinear_agent.domains.registry import build_default_domain_registry
     from nonlinear_agent.domains.runtime_context import DomainRuntimeContext
 
-    registry = build_default_domain_registry()
+    registry = build_default_domain_registry(workspace)
     requested = str(payload.get("domain") or "nonlinear-modeling")
     plugin = registry.resolve(requested)
     contract = registry.contract(plugin.name)
+    if payload.get("objective_target") is not None:
+        from dataclasses import replace
+
+        contract = replace(
+            contract,
+            objective=replace(
+                contract.objective,
+                target=float(payload["objective_target"]),
+            ),
+        )
     requested_freedom = payload.get("freedom_level")
     freedom_level = str(
         requested_freedom
@@ -1107,12 +1117,28 @@ def create_app(
 
     @app.get("/domains")
     async def domain_catalog():
-        """Return built-in domains and their machine-readable capabilities."""
+        """Return built-in and generated domains with machine-readable capabilities."""
         from nonlinear_agent.domains.registry import build_default_domain_registry
 
-        registry = build_default_domain_registry()
+        registry = build_default_domain_registry(root)
         return {
-            "domains": [asdict(registry.contract(domain_id)) for domain_id in registry.domain_ids()]
+            "domains": [
+                {
+                    **asdict(registry.contract(domain_id)),
+                    "freedom_levels": [
+                        level
+                        for level in ("controlled", "model_plugin", "research_sandbox")
+                        if registry.contract(domain_id).capabilities.supports(level)
+                    ],
+                    "design_space": registry.resolve(domain_id).design_space(),
+                    "source": (
+                        "generated"
+                        if hasattr(registry.resolve(domain_id), "package_root")
+                        else "builtin"
+                    ),
+                }
+                for domain_id in registry.domain_ids()
+            ]
         }
 
     @app.post("/domains/drafts")
@@ -1298,7 +1324,7 @@ def create_app(
     async def domain_fields(domain_name: str):
         """Return the optimizable fields (whitelist) for a domain, used by the
         Web UI to let users enable/disable tuning directions."""
-        domain = _load_domain(domain_name)
+        domain = _load_domain(domain_name, root)
         return {
             "name": domain.name,
             "fields": [
@@ -1519,7 +1545,7 @@ def create_app(
         """Run the proven model family with strict model/parameter allowlists."""
         payload = dict(body or {})
         domain_name = str(payload.get("domain", "nonlinear"))
-        domain = _load_domain(domain_name)
+        domain = _load_domain(domain_name, root)
         design_space = domain.design_space()
         valid_models = [str(item) for item in design_space.get("model_type", [])]
         requested_models = [str(item) for item in payload.get("allowed_models", valid_models)]
@@ -1884,7 +1910,10 @@ def _short_ts() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def _load_domain(domain_name: str | None):
+def _load_domain(
+    domain_name: str | None,
+    workspace: Path | str | None = None,
+):
     """Resolve a domain through the fail-closed registry.
 
     A blank name retains the historical nonlinear-modeling default. A
@@ -1894,7 +1923,7 @@ def _load_domain(domain_name: str | None):
     from nonlinear_agent.domains.registry import build_default_domain_registry
 
     requested = str(domain_name or "").strip() or "nonlinear-modeling"
-    return build_default_domain_registry().resolve(requested)
+    return build_default_domain_registry(workspace).resolve(requested)
 
 
 # ============================================================

@@ -418,6 +418,8 @@ def _inspect_baseline(root: Path, command: str, primary_metric: str) -> Baseline
     path_bindings = _path_bindings(tree, command_values)
     artifact_map: dict[str, BaselineArtifact] = {}
     metric_artifact: str | None = None
+    metric_bound_by_name = False
+    metric_artifact_inferred_by_filename = False
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
             continue
@@ -440,12 +442,16 @@ def _inspect_baseline(root: Path, command: str, primary_metric: str) -> Baseline
             source=f"{entry_script}:{getattr(node, 'lineno', 0)}",
         )
         artifact_map[normalized] = artifact
-        if contains_metric or (
+        if contains_metric:
+            metric_artifact = normalized
+            metric_bound_by_name = True
+        elif (
             metric_artifact is None
             and kind == "json"
             and "metric" in Path(normalized).stem.lower()
         ):
             metric_artifact = normalized
+            metric_artifact_inferred_by_filename = True
 
     if not fields:
         warnings.append("No argparse configuration fields were found statically.")
@@ -454,6 +460,11 @@ def _inspect_baseline(root: Path, command: str, primary_metric: str) -> Baseline
     if artifact_map and metric_artifact is None:
         warnings.append(
             f"Artifacts were found, but none was statically linked to metric {primary_metric}."
+        )
+    elif metric_artifact_inferred_by_filename and not metric_bound_by_name:
+        warnings.append(
+            f"Metric artifact {metric_artifact} was inferred only from its filename; "
+            f"primary metric {primary_metric} was not found in the output-writing code."
         )
     return BaselineAnalysis(
         entry_script=entry_script,
