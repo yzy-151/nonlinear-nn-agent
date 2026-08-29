@@ -1149,6 +1149,7 @@ def create_app(
             "baseline_root": str(draft.baseline_root),
             "baseline_command": draft.baseline_command,
             "model_entrypoint": draft.model_entrypoint,
+            "analysis": asdict(draft.analysis),
             "inference_sources": dict(draft.inference_sources),
             "warnings": list(draft.warnings),
         }
@@ -1192,6 +1193,7 @@ def create_app(
             "status": "confirmed",
             "domain_id": draft.contract.domain_id,
             "package_path": package.relative_to(workspace_root).as_posix(),
+            "package_files": sorted(path.name for path in package.iterdir()),
             "contract": asdict(draft.contract),
         }
 

@@ -11,7 +11,11 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from nonlinear_agent.domains.builder import build_domain_draft, persist_domain_draft
+from nonlinear_agent.domains.builder import (
+    build_domain_draft,
+    persist_domain_draft,
+    verify_domain_baseline,
+)
 
 
 class TestDomainBuilder(unittest.TestCase):
@@ -95,6 +99,73 @@ class TestDomainBuilder(unittest.TestCase):
         self.assertTrue((result / "domain.json").is_file())
         self.assertTrue((result / "README.md").is_file())
         self.assertFalse((self.root / "domain.json").exists())
+
+    def test_static_analysis_materializes_and_verifies_baseline_contract(self) -> None:
+        train = self.root / "train.py"
+        train.write_text(
+            """import argparse
+import json
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument('--width', type=int, default=8, choices=[4, 8, 16])
+parser.add_argument('--activation', default='tanh', choices=['relu', 'tanh'])
+parser.add_argument('--metrics-out', default='outputs/metrics.json')
+parser.add_argument('--report-out', default='outputs/report.md')
+args = parser.parse_args()
+score = -40.0 - args.width / 10.0
+metrics_path = Path(args.metrics_out)
+report_path = Path(args.report_out)
+metrics_path.parent.mkdir(parents=True, exist_ok=True)
+metrics_path.write_text(json.dumps({'nmse_db': score}), encoding='utf-8')
+report_path.write_text(f'# Result\\n\\nNMSE: {score} dB\\n', encoding='utf-8')
+""",
+            encoding="utf-8",
+        )
+        command = (
+            f"{sys.executable} train.py --width 8 --activation tanh "
+            "--metrics-out outputs/metrics.json --report-out outputs/report.md"
+        )
+
+        draft = build_domain_draft(
+            self.root,
+            command,
+            "nmse_db",
+            "minimize",
+            target=-40.0,
+        )
+
+        fields = {item.name: item for item in draft.analysis.config_fields}
+        self.assertEqual(fields["width"].choices, (4, 8, 16))
+        self.assertEqual(fields["activation"].choices, ("relu", "tanh"))
+        self.assertEqual(draft.analysis.metric_artifact, "outputs/metrics.json")
+        self.assertEqual(
+            {item.path for item in draft.contract.required_artifacts},
+            {"outputs/metrics.json", "outputs/report.md"},
+        )
+
+        package = persist_domain_draft(
+            draft,
+            generated_root=Path(self.tempdir.name) / "generated-domains",
+            confirmed_by="test-reviewer",
+        )
+        for filename in (
+            "domain.json",
+            "baseline_manifest.json",
+            "config_schema.json",
+            "tool_contract.json",
+            "artifact_contract.json",
+        ):
+            self.assertTrue((package / filename).is_file(), filename)
+
+        verification = verify_domain_baseline(draft, run_id="builder-test")
+
+        self.assertEqual(verification.status, "completed")
+        self.assertEqual(verification.metrics["nmse_db"], -40.8)
+        self.assertEqual(
+            set(verification.artifacts),
+            {"outputs/metrics.json", "outputs/report.md"},
+        )
 
 
 if __name__ == "__main__":

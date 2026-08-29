@@ -168,8 +168,10 @@
 
 ## v4.9.0 实施记录
 
-- 最终完整离线回归为 `593 tests, OK, skipped=1`：592 项通过，唯一跳过项是本机无 Docker 时的真实容器 integration。
+- 最终完整离线回归为 `594 tests, OK, skipped=1`：593 项通过，唯一跳过项是本机无 Docker 时的真实容器 integration。
 - JavaScript `app.js` 与 `event_view_model.js` 通过 `node --check`。
 - 50-case fake-provider benchmark 完成：target hit `0.38`、Planner success `0.7802`、causal correction success `0.75`、runtime failure `0.0659`、API cost `0`。
 - workflow YAML 本地解析通过；真实 API workflow 未触发。
 - 本机 Docker 不可用，integration test 明确 skip；GitHub Docker job 在镜像构建后以 opt-in 环境变量执行真实容器测试。
+- Baseline onboarding 增加 AST 静态拆解与显式验证案例：从 `argparse`、路径别名和写出点生成五类结构文件；案例实际得到 `nmse_db=-41.6 dB`，并验证 `metrics.json/report.md` 均存在。
+- 静态 preview/confirm 仍不执行 baseline；只有显式 `verify_domain_baseline()` 使用 `trusted_local`，结果明确标记 `security_boundary=false`。

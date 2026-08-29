@@ -671,8 +671,16 @@ AST、路径 gate 和 worktree 能减少误操作，但不是恶意 Python 的 O
 
 ### 28.5 验收证据与限制
 
-- 最终完整离线回归为 `593 tests, OK, skipped=1`：592 项通过，唯一跳过项是本机无 Docker 时的真实容器 integration；
+- 最终完整离线回归为 `594 tests, OK, skipped=1`：593 项通过，唯一跳过项是本机无 Docker 时的真实容器 integration；
 - Domain、backend、process ownership、checkpoint、persistent approval、reproducibility 与 server 定向测试均通过；
 - workflow YAML 已完成本地解析，真实 API workflow 未触发，因此没有产生外部费用；
 - 本机未安装 Docker，真实容器 integration test 未执行，当前只验证了 Docker policy command 和 fail-closed backend 选择；
 - SQLite 结论仅代表单机恢复与并发状态转换，不宣称分布式高可用；生产多副本仍应使用 Postgres checkpointer/control plane。
+
+### 28.6 Baseline 如何自动拆成 Domain 包
+
+Domain Builder 采用“静态预览、人工确认、显式验证”三段式，而不是收到目录就直接执行。静态阶段从 baseline command 定位 Python 入口，用 AST 提取 `argparse.add_argument` 的字段名、类型、默认值、枚举候选和本次 baseline 值；再追踪显式 `Path(...).write_text/savefig/to_csv/to_json` 写出点，把主指标绑定到 metric artifact。每个事实都记录源码行号，入口文件记录 SHA-256。它不会 import 用户模块，也不会猜测无法静态解析的动态工厂、反射注册或跨进程产物。
+
+人工确认后生成五类机器可读文件：`domain.json` 记录目标与能力，`baseline_manifest.json` 记录命令和源码指纹，`config_schema.json` 约束 Planner 可调字段，`tool_contract.json` 描述 Execution 可调用的工具，`artifact_contract.json` 约束指标和交付物。独立 `verify_domain_baseline()` 才会以 `trusted_local/security_boundary=false` 运行已信任 baseline，检查退出码、主指标类型和必需 artifact；不可信代码必须转 Docker sandbox。
+
+仓库案例 `examples/domain_onboarding/run_demo.py` 自动识别宽度、激活函数、学习率和两个输出路径，生成完整结构包，并在真实运行中读回 `nmse_db=-41.6 dB`、`outputs/metrics.json` 与 `outputs/report.md`。这证明的是 onboarding 数据流和契约校验已跑通，不代表静态分析可以理解任意 Python 工程。

@@ -8,7 +8,9 @@
 
 本版本把“支持多个实验类型”从 UI 选项提升为运行时契约。`DomainRegistry` 以 fail-closed 方式解析领域；未知 ID 不再回退到非线性建模。`DomainContract` 统一声明主指标、优化方向、目标值、必需 artifact、观测量和可开放能力。相同 Supervisor 图已验证可运行 `nonlinear-modeling` 与 `synthetic-regression`：前者保留 `registered_model/generated_plugin`，受控领域只接收经过本域校验的 `domain_config`，不会误调用 CodingAgent 或强求 NMSE/PSD。
 
-新领域的最小接入只要求 baseline 目录、运行命令、主指标和优化方向。`POST /domains/drafts` 只做静态检查，既不执行命令也不导入用户代码；人工确认后，`POST /domains/drafts/confirm` 只在 `generated-domains/<domain>/<content-hash>/` 写入不可变元数据包，不修改 baseline。确认包明确保留“尚未执行 baseline、artifact 未验证”的警告，不能被当成已通过生产验收的插件。
+新领域的最小接入只要求 baseline 目录、运行命令、主指标和优化方向。`POST /domains/drafts` 使用 Python AST 静态提取入口脚本、`argparse` 字段、候选集合、输出写入点、源码行号与源码哈希，既不执行命令也不导入用户代码；人工确认后，`POST /domains/drafts/confirm` 只在 `generated-domains/<domain>/<content-hash>/` 写入 `domain.json`、`baseline_manifest.json`、`config_schema.json`、`tool_contract.json` 和 `artifact_contract.json`，不修改 baseline。静态分析不支持任意动态路径或自定义配置框架，未识别项会作为 warning 进入审核，不能被当成已通过生产验收的插件。
+
+可复现案例位于 [`examples/domain_onboarding/`](examples/domain_onboarding/README.md)。运行 `python examples/domain_onboarding/run_demo.py` 会把一个用户 baseline 自动拆成上述结构文件，再通过独立的 trusted-local verification 显式执行并校验 `nmse_db` 与必需 artifact；preview/confirm 本身始终不执行用户代码。
 
 候选执行现在经过 backend port：`trusted_local` 仅用于可信离线输入，不是安全边界；`docker_sandbox` 强制关闭网络、只读 root、非 root 用户、删除 capabilities，并限制 CPU、内存、PID、tmpfs 和 wall-clock timeout。`research_sandbox` 禁止降级到本地执行。`ProcessRegistry` 只取消 run ID 明确拥有的进程树或容器，不扫描和误杀主机上的其他 Python 进程。
 

@@ -198,6 +198,8 @@ class ServerStreamingTest(unittest.TestCase):
         self.assertEqual(payload["contract"]["domain_id"], "baseline-demo")
         self.assertEqual(payload["contract"]["objective"]["metric"], "score")
         self.assertEqual(payload["status"], "review_required")
+        self.assertIn("analysis", payload)
+        self.assertIn("config_fields", payload["analysis"])
 
     def test_domain_draft_rejects_baseline_outside_workspace(self):
         try:

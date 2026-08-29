@@ -35,6 +35,8 @@ class TestMultiAgentServer(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(body["status"], "confirmed")
             self.assertTrue((package / "domain.json").is_file())
+            self.assertIn("config_schema.json", body["package_files"])
+            self.assertIn("tool_contract.json", body["package_files"])
             self.assertFalse((baseline / "domain.json").exists())
 
     def test_resolves_canonical_domain_context_for_multi_agent(self):

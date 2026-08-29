@@ -55,6 +55,7 @@ exp[0-9]*/
 /output/
 /outputs/
 /results/
+examples/domain_onboarding/compact-nonlinear-baseline/outputs/
 runs/
 !docs/examples/runs/
 benchmarks/
