@@ -44,4 +44,4 @@
 - [x] 精简 README 首屏、能力、架构和 Domain onboarding，替换过时截图及重复版本叙述。
 - [x] 在 Linux CI 安装 Chromium 与 CJK 字体，配置报告渲染器使用可用浏览器。
 - [x] 运行示例、API/UI 定向测试、完整回归、浏览器验收和图像检查。
-- [ ] 更新验收数字，提交 `version/v4.9.1-domain-builder-ui`，推送并快进 main。
+- [x] 更新验收数字，提交 `version/v4.9.1-domain-builder-ui`，推送并快进 main。
