@@ -1,50 +1,41 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" agent="Codex" version="24.7.17" type="device">
   <diagram id="nonlinear-agent-executive" name="NONLINEAR NN AGENT">
-    <mxGraphModel dx="2200" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1200" math="0" shadow="0">
+    <mxGraphModel dx="2200" dy="1120" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1120" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="&lt;b&gt;NONLINEAR NN AGENT&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;从用户 Baseline 到可注册 Domain，再到可审计的 Agent 实验闭环&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontFamily=Segoe UI;fontSize=36;fontColor=#162D3F;align=left;" vertex="1" parent="1">
+        <mxCell id="title" value="&lt;b&gt;NONLINEAR NN AGENT&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;把任意可复现实验接入受治理的 Agent 研究闭环&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=none;fontFamily=Segoe UI;fontSize=36;fontColor=#162D3F;align=left;" vertex="1" parent="1">
           <mxGeometry x="70" y="35" width="2060" height="95" as="geometry" />
         </mxCell>
-        <mxCell id="need" value="&lt;b&gt;实验需求&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;目标 · 指标 · 预算&lt;br&gt;用户 Baseline 代码&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F8FA;strokeColor=#677788;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="70" y="220" width="310" height="210" as="geometry" />
+        <mxCell id="input" value="&lt;b&gt;01  Baseline 输入契约&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;一个可独立运行的工程目录&lt;br&gt;可复现命令&lt;br&gt;主指标 + 优化方向&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#637381;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=25;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="80" y="245" width="430" height="245" as="geometry" />
         </mxCell>
-        <mxCell id="builder" value="&lt;b&gt;Domain Builder&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;静态 AST 分析&lt;br&gt;字段 / 工具 / 产物推断&lt;br&gt;人工确认 + 可选验证&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF6FF;strokeColor=#2D70A6;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="450" y="220" width="350" height="210" as="geometry" />
+        <mxCell id="onboard" value="&lt;b&gt;02  Domain 接入&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;静态分解代码与参数&lt;br&gt;人工确认 DomainContract&lt;br&gt;可选验证后内容寻址注册&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EFF7FF;strokeColor=#256397;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=25;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="590" y="245" width="450" height="245" as="geometry" />
         </mxCell>
-        <mxCell id="registry" value="&lt;b&gt;DomainRegistry&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;统一 DomainContract&lt;br&gt;能力与自由度声明&lt;br&gt;内容寻址版本&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="870" y="220" width="320" height="210" as="geometry" />
+        <mxCell id="loop" value="&lt;b&gt;03  Agent 实验闭环&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;Plan → 候选策略 → Execution&lt;br&gt;失败事实驱动有界重规划&lt;br&gt;知识、Memory 与持久 HITL&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F3F7FC;strokeColor=#465B70;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=25;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="245" width="470" height="245" as="geometry" />
         </mxCell>
-        <mxCell id="agents" value="&lt;b&gt;Agent Runtime&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Plan · Coding · Execution · Writing&lt;br&gt;LangGraph 循环与失败回滚&lt;br&gt;知识库 + Typed Memory&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F1FF;strokeColor=#7052B2;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="1260" y="220" width="430" height="210" as="geometry" />
+        <mxCell id="evidence" value="&lt;b&gt;04  证据交付&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;统一 Evaluator 与最终复评&lt;br&gt;Metrics / Artifacts / Trace&lt;br&gt;HTML / PDF / Benchmark&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EEFAF6;strokeColor=#20775F;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=25;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1670" y="245" width="450" height="245" as="geometry" />
         </mxCell>
-        <mxCell id="delivery" value="&lt;b&gt;Evidence Delivery&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;Metrics / PSD / Trace&lt;br&gt;HTML / PDF / Dashboard&lt;br&gt;可复现 Benchmark&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="1760" y="220" width="360" height="210" as="geometry" />
+        <mxCell id="guard" value="&lt;b&gt;确定性治理边界&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;PlanGate · ToolRegistry · CandidateRegistry · 容器沙箱 · 预算 / 超时 / 强制取消&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFF9EB;strokeColor=#AB7012;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=24;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="80" y="620" width="980" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="govern" value="&lt;b&gt;治理与安全&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;PlanGate · ToolRegistry · 容器沙箱&lt;br&gt;预算 / 超时 / 强制取消 / 路径边界&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#FFF7E1;strokeColor=#BA7D16;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="100" y="650" width="590" height="210" as="geometry" />
+        <mxCell id="durable" value="&lt;b&gt;可恢复运行边界&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:18px'&gt;LangGraph checkpoint · 进程所有权 · 持久 HITL · 唯一终态&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EFF7FF;strokeColor=#256397;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=24;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="620" width="980" height="150" as="geometry" />
         </mxCell>
-        <mxCell id="durable" value="&lt;b&gt;持久运行&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;LangGraph checkpoint · 进程所有权&lt;br&gt;持久 HITL · 恢复后唯一终态&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF6FF;strokeColor=#2D70A6;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="805" y="650" width="590" height="210" as="geometry" />
+        <mxCell id="position" value="&lt;b&gt;系统价值&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:20px'&gt;LLM 负责提出实验假设和模型候选；运行时负责把输入、执行、评测和报告变成可审查、可恢复、可复现的工程证据。&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#637381;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=27;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
+          <mxGeometry x="80" y="875" width="2040" height="135" as="geometry" />
         </mxCell>
-        <mxCell id="truth" value="&lt;b&gt;证据可信&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:16px'&gt;固定 Train / Eval / NMSE 口径&lt;br&gt;EvidenceBundle 约束 WritingAgent&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#EBF9F2;strokeColor=#288465;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=23;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="1510" y="650" width="590" height="210" as="geometry" />
-        </mxCell>
-        <mxCell id="position" value="&lt;b&gt;系统定位&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;font style='font-size:19px'&gt;面向真实机器学习实验的 Agent Harness：让 LLM 保留研究自由度，同时把执行、评测、恢复和报告约束为可验证工程流程。&lt;/font&gt;" style="rounded=1;arcSize=5;whiteSpace=wrap;html=1;fillColor=#F6F8FA;strokeColor=#677788;strokeWidth=3;fontColor=#173247;fontFamily=Segoe UI;fontSize=26;align=left;verticalAlign=top;spacing=16;" vertex="1" parent="1">
-          <mxGeometry x="100" y="970" width="2000" height="140" as="geometry" />
-        </mxCell>
-        <mxCell id="edge_0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="need" target="builder">
+        <mxCell id="edge_0" value="分解" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#256397;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#256397;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="input" target="onboard">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="builder" target="registry">
+        <mxCell id="edge_1" value="注册" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#256397;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#256397;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="onboard" target="loop">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="edge_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="registry" target="agents">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="edge_3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#2D70A6;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#2D70A6;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="agents" target="delivery">
+        <mxCell id="edge_2" value="复评" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#256397;strokeWidth=4;endArrow=block;endFill=1;fontSize=14;fontColor=#256397;labelBackgroundColor=#F7FAFC;" edge="1" parent="1" source="loop" target="evidence">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

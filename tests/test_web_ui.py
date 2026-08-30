@@ -13,9 +13,9 @@ class WebUITest(unittest.TestCase):
     def test_architecture_assets_are_editable_and_exported(self):
         asset_root = PROJECT_ROOT / "docs" / "assets" / "architecture"
         expected = {
-            "nonlinear-agent-executive": "Domain Builder",
-            "nonlinear-agent-system": "DomainRegistry",
-            "nonlinear-agent-async-sequence": "Checkpoint / HITL",
+            "nonlinear-agent-executive": "Baseline 输入契约",
+            "nonlinear-agent-system": "Domain 接入流水线",
+            "nonlinear-agent-async-sequence": "持久化 Checkpoint / HITL",
         }
         for slug, marker in expected.items():
             drawio = asset_root / f"{slug}.drawio"
@@ -25,6 +25,19 @@ class WebUITest(unittest.TestCase):
                 export = asset_root / f"{slug}{suffix}"
                 self.assertTrue(export.is_file())
                 self.assertGreater(export.stat().st_size, 1000)
+
+    def test_architecture_diagrams_document_domain_onboarding_contract(self):
+        asset_root = PROJECT_ROOT / "docs" / "assets" / "architecture"
+        executive = (asset_root / "nonlinear-agent-executive.drawio").read_text(encoding="utf-8")
+        system = (asset_root / "nonlinear-agent-system.drawio").read_text(encoding="utf-8")
+        sequence = (asset_root / "nonlinear-agent-async-sequence.drawio").read_text(encoding="utf-8")
+
+        self.assertIn("可复现命令", executive)
+        self.assertIn("主指标 + 优化方向", executive)
+        self.assertIn("GeneratedBaselineDomain", system)
+        self.assertIn("DomainContract", system)
+        self.assertIn("结构化指标与 artifacts", sequence)
+        self.assertIn("失败事实", sequence)
 
     def test_home_page_uses_external_assets(self):
         html = render_home_page()

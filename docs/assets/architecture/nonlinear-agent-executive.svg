@@ -1,59 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1200" viewBox="0 0 2200 1200">
+<svg xmlns="http://www.w3.org/2000/svg" width="2200" height="1120" viewBox="0 0 2200 1120">
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="context-stroke"/></marker></defs>
-<rect width="100%" height="100%" fill="#F7FAFC"/>
+<rect width="100%" height="100%" fill="#FBFCFE"/>
 <text x="70" y="78" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="38" font-weight="700" fill="#162D3F">NONLINEAR NN AGENT</text>
-<text x="70" y="116" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="19" fill="#536779">从用户 Baseline 到可注册 Domain，再到可审计的 Agent 实验闭环</text>
-<line x1="380" y1="325" x2="450" y2="325" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="800" y1="325" x2="870" y2="325" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="1190" y1="325" x2="1260" y2="325" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="1690" y1="325" x2="1760" y2="325" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<g id="need"><rect x="70" y="220" width="310" height="210" rx="8" fill="rgb(246, 248, 250)" stroke="rgb(103, 119, 136)" stroke-width="3"/>
-<text x="88" y="259" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">实验需求</text>
-<text x="88" y="290" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">目标 · 指标 · 预算</text>
-<text x="88" y="314" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">用户 Baseline 代码</text>
+<text x="70" y="116" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="19" fill="#536779">把任意可复现实验接入受治理的 Agent 研究闭环</text>
+<polyline points="510,367 590,367" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="550" y="359" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(37, 99, 151)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">分解</text>
+<polyline points="1040,367 1120,367" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="1080" y="359" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(37, 99, 151)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">注册</text>
+<polyline points="1590,367 1670,367" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="1630" y="359" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(37, 99, 151)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">复评</text>
+<g id="input"><rect x="80" y="245" width="430" height="245" rx="8" fill="rgb(248, 250, 252)" stroke="rgb(99, 115, 129)" stroke-width="3"/>
+<text x="98" y="284" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="25" font-weight="700" fill="#173247">01  Baseline 输入契约</text>
+<text x="98" y="315" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">一个可独立运行的工程目录</text>
+<text x="98" y="341" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">可复现命令</text>
+<text x="98" y="367" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">主指标 + 优化方向</text>
 </g>
-<g id="builder"><rect x="450" y="220" width="350" height="210" rx="8" fill="rgb(235, 246, 255)" stroke="rgb(45, 112, 166)" stroke-width="3"/>
-<text x="468" y="259" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">Domain Builder</text>
-<text x="468" y="290" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">静态 AST 分析</text>
-<text x="468" y="314" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">字段 / 工具 / 产物推断</text>
-<text x="468" y="338" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">人工确认 + 可选验证</text>
+<g id="onboard"><rect x="590" y="245" width="450" height="245" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="608" y="284" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="25" font-weight="700" fill="#173247">02  Domain 接入</text>
+<text x="608" y="315" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">静态分解代码与参数</text>
+<text x="608" y="341" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">人工确认 DomainContract</text>
+<text x="608" y="367" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">可选验证后内容寻址注册</text>
 </g>
-<g id="registry"><rect x="870" y="220" width="320" height="210" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="888" y="259" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">DomainRegistry</text>
-<text x="888" y="290" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">统一 DomainContract</text>
-<text x="888" y="314" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">能力与自由度声明</text>
-<text x="888" y="338" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">内容寻址版本</text>
+<g id="loop"><rect x="1120" y="245" width="470" height="245" rx="8" fill="rgb(243, 247, 252)" stroke="rgb(70, 91, 112)" stroke-width="3"/>
+<text x="1138" y="284" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="25" font-weight="700" fill="#173247">03  Agent 实验闭环</text>
+<text x="1138" y="315" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">Plan → 候选策略 → Execution</text>
+<text x="1138" y="341" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">失败事实驱动有界重规划</text>
+<text x="1138" y="367" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">知识、Memory 与持久 HITL</text>
 </g>
-<g id="agents"><rect x="1260" y="220" width="430" height="210" rx="8" fill="rgb(246, 241, 255)" stroke="rgb(112, 82, 178)" stroke-width="3"/>
-<text x="1278" y="259" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">Agent Runtime</text>
-<text x="1278" y="290" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Plan · Coding · Execution</text>
-<text x="1278" y="314" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">· Writing</text>
-<text x="1278" y="338" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">LangGraph 循环与失败回滚</text>
-<text x="1278" y="362" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">知识库 + Typed Memory</text>
+<g id="evidence"><rect x="1670" y="245" width="450" height="245" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="1688" y="284" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="25" font-weight="700" fill="#173247">04  证据交付</text>
+<text x="1688" y="315" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">统一 Evaluator 与最终复评</text>
+<text x="1688" y="341" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">Metrics / Artifacts / Trace</text>
+<text x="1688" y="367" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">HTML / PDF / Benchmark</text>
 </g>
-<g id="delivery"><rect x="1760" y="220" width="360" height="210" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="1778" y="259" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">Evidence Delivery</text>
-<text x="1778" y="290" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Metrics / PSD / Trace</text>
-<text x="1778" y="314" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">HTML / PDF / Dashboard</text>
-<text x="1778" y="338" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">可复现 Benchmark</text>
+<g id="guard"><rect x="80" y="620" width="980" height="150" rx="8" fill="rgb(255, 249, 235)" stroke="rgb(171, 112, 18)" stroke-width="3"/>
+<text x="98" y="659" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="24" font-weight="700" fill="#173247">确定性治理边界</text>
+<text x="98" y="690" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">PlanGate · ToolRegistry · CandidateRegistry · 容器沙箱 · 预算 / 超时 / 强制取消</text>
 </g>
-<g id="govern"><rect x="100" y="650" width="590" height="210" rx="8" fill="rgb(255, 247, 225)" stroke="rgb(186, 125, 22)" stroke-width="3"/>
-<text x="118" y="689" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">治理与安全</text>
-<text x="118" y="720" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">PlanGate · ToolRegistry · 容器沙箱</text>
-<text x="118" y="744" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">预算 / 超时 / 强制取消 / 路径边界</text>
+<g id="durable"><rect x="1140" y="620" width="980" height="150" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="1158" y="659" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="24" font-weight="700" fill="#173247">可恢复运行边界</text>
+<text x="1158" y="690" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="18" fill="#42586A">LangGraph checkpoint · 进程所有权 · 持久 HITL · 唯一终态</text>
 </g>
-<g id="durable"><rect x="805" y="650" width="590" height="210" rx="8" fill="rgb(235, 246, 255)" stroke="rgb(45, 112, 166)" stroke-width="3"/>
-<text x="823" y="689" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">持久运行</text>
-<text x="823" y="720" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">LangGraph checkpoint · 进程所有权</text>
-<text x="823" y="744" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">持久 HITL · 恢复后唯一终态</text>
-</g>
-<g id="truth"><rect x="1510" y="650" width="590" height="210" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="1528" y="689" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="23" font-weight="700" fill="#173247">证据可信</text>
-<text x="1528" y="720" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">固定 Train / Eval / NMSE 口径</text>
-<text x="1528" y="744" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">EvidenceBundle 约束 WritingAgent</text>
-</g>
-<g id="position"><rect x="100" y="970" width="2000" height="140" rx="8" fill="rgb(246, 248, 250)" stroke="rgb(103, 119, 136)" stroke-width="3"/>
-<text x="118" y="1009" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="26" font-weight="700" fill="#173247">系统定位</text>
-<text x="118" y="1040" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="19" fill="#42586A">面向真实机器学习实验的 Agent Harness：让 LLM 保留研究自由度，同时把执行、评测、恢复和报告约束为可验证工程流程。</text>
+<g id="position"><rect x="80" y="875" width="2040" height="135" rx="8" fill="rgb(248, 250, 252)" stroke="rgb(99, 115, 129)" stroke-width="3"/>
+<text x="98" y="914" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="27" font-weight="700" fill="#173247">系统价值</text>
+<text x="98" y="945" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" fill="#42586A">LLM 负责提出实验假设和模型候选；运行时负责把输入、执行、评测和报告变成可审查、可恢复、可复现的工程证据。</text>
 </g>
 </svg>

@@ -77,3 +77,13 @@
 - [x] 恢复 README 动态 GIF，并保留新版 Domain Builder 截图。
 - [x] 使用浏览器和真实 DeepSeek API 完成一轮新域 Multi-Agent。
 - [x] 记录实际点击路径、结果、错误排查与产物入口，发布 version 分支并同步 main。
+
+### Task 9: Architecture Diagram Redesign
+
+**Files:** `scripts/render_architecture_diagrams.py`、`docs/assets/architecture/*`、`tests/test_web_ui.py`、`README.md`
+
+- [x] 以浅色价值流重画系统定位图，只保留 Baseline 输入、Domain 接入、Agent 实验闭环和证据交付四个阶段。
+- [x] 以分层组件图重画端到端架构，明确 `DomainContract`、`GeneratedBaselineDomain`、双轨候选、确定性执行与报告边界。
+- [x] 将异步流程改为六泳道时序图，用分支区域表达失败重规划、持久 HITL 与唯一终态。
+- [x] 在 README 说明 Baseline 最小输入契约、自动分解边界、人工确认点以及注册后运行路径，版本保持 `v4.10.0`。
+- [x] 运行生成脚本、XML/SVG 校验、相关测试与图像人工检查，确认无文字溢出和冗余交叉箭头。

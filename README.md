@@ -67,14 +67,43 @@ python scripts/run_tests.py full
 
 ## Baseline 自动接入
 
-新实验域最小只需四项输入：
+Domain Builder 需要的核心输入是：**一个可独立复现、非交互运行，并把主指标写入 JSON 的 Baseline 工程目录**。它不要求用户先理解 `DomainPlugin`、ToolRegistry 或报告协议，也不把任意 notebook、交互式脚本或单独的模型类伪装成可运行 Domain。
 
-- Baseline 目录
-- 可复现运行命令
-- 主指标名称
-- 优化方向 `minimize` 或 `maximize`
+最小输入由四项组成：
 
-可选提供目标值和模型入口。Web UI 将后端能力收敛为两个用户动作：
+- **Baseline 目录**：入口脚本、配置及运行所需的本地文件；路径必须位于允许的 workspace 内。
+- **可复现运行命令**：能够从该目录非交互执行，例如 `python train.py --width 8 --metrics-out outputs/metrics.json`。
+- **主指标名称**：必须与指标 JSON 中的数值字段一致，例如 `nmse_db`、`accuracy` 或 `latency_ms`。
+- **优化方向**：`minimize` 或 `maximize`。
+
+推荐 Baseline 通过 `argparse` 暴露可调参数，并把指标和展示产物写入稳定的相对路径。目标值可选；`<relative.py>:<symbol>` 形式的模型入口也可选，仅在该 Domain 允许 CodingAgent 生成 model plugin 时使用。最小工程可以是：
+
+```text
+my-baseline/
+├── train.py                 # 参数入口与训练/评测流程
+├── config.yaml              # 可选，默认配置
+└── outputs/
+    └── metrics.json         # 运行后生成，包含数值主指标
+```
+
+```json
+{
+  "nmse_db": -40.3,
+  "parameter_count": 3890
+}
+```
+
+### 从分解到运行
+
+1. **准备 Baseline**：先在本地确认运行命令可重复执行，并会生成包含主指标的 JSON；输出路径不得逃逸 Baseline 目录。
+2. **一键分解**：Domain Builder 校验路径和命令，静态分析入口脚本中的 `argparse`、显式写文件调用及源码哈希；此阶段不 import、不执行用户代码。
+3. **可视化确认**：用户检查系统推断的实验目标、metric、direction、target、可调字段、工具、必需 artifacts 和 warnings，必要时直接修正。
+4. **可选验证**：仅对已信任的本地代码执行 trusted-local verify，确认命令、数值主指标和必需产物确实存在；不可信代码应进入容器沙箱。
+5. **内容寻址注册**：确认后生成不可变 Domain 包及 SHA-256 revision，由 `DomainRegistry` 以 fail-closed 方式注册为 `GeneratedBaselineDomain`。
+6. **选择并运行**：新 Domain 立即出现在 Multi-Agent Domain 下拉框中；PlanAgent 消费它自己的 `DomainContract`，ExecutionAgent 通过注册的 baseline 工具执行，不再写死 NMSE 或 nonlinear 域。
+7. **证据收口**：Evaluator 按当前 Domain 的 metric、direction、target 和 artifact contract 复核；WritingAgent 基于 EvidenceBundle 生成通用科研图、Domain 专属图片及 HTML/PDF。
+
+Web UI 将上述流程收敛为两个用户动作：
 
 1. **一键分解 Baseline**：静态分析并展示待确认契约；字段错误直接标注到输入框。
 2. **确认、验证并启用**：按开关执行可信本地验证，生成内容寻址包并立即注册到 Multi-Agent Domain 下拉框。

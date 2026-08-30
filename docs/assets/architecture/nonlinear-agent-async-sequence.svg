@@ -1,108 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2600" height="1500" viewBox="0 0 2600 1500">
+<svg xmlns="http://www.w3.org/2000/svg" width="2500" height="1640" viewBox="0 0 2500 1640">
 <defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="context-stroke"/></marker></defs>
-<rect width="100%" height="100%" fill="#F7FAFC"/>
+<rect width="100%" height="100%" fill="#FBFCFE"/>
 <text x="70" y="78" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="38" font-weight="700" fill="#162D3F">ASYNC RUNTIME SEQUENCE</text>
-<text x="70" y="116" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="19" fill="#536779">Baseline onboarding 与 Multi-Agent 长任务的异步时序、持久审核和失败恢复</text>
-<rect x="50" y="190" width="2500" height="310" rx="10" fill="rgb(235, 249, 242)" fill-opacity=".42" stroke="rgb(40, 132, 101)" stroke-width="2"/>
-<text x="68" y="221" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(40, 132, 101)">A · Domain Onboarding</text>
-<rect x="50" y="700" width="2500" height="570" rx="10" fill="rgb(246, 241, 255)" fill-opacity=".42" stroke="rgb(112, 82, 178)" stroke-width="2"/>
-<text x="68" y="731" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(112, 82, 178)">B · Durable Multi-Agent Run</text>
-<line x1="440" y1="335" x2="500" y2="335" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="850" y1="335" x2="910" y2="335" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="1260" y1="335" x2="1320" y2="335" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<text x="1290" y="327" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(45, 112, 166)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">draft</text>
-<line x1="1670" y1="335" x2="1730" y2="335" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<text x="1700" y="327" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(45, 112, 166)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">confirm</text>
-<line x1="2120" y1="335" x2="2180" y2="335" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="440" y1="875" x2="500" y2="875" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="870" y1="875" x2="930" y2="875" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<line x1="1320" y1="875" x2="1380" y2="875" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<text x="1350" y="867" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(45, 112, 166)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">tool call</text>
-<line x1="1770" y1="875" x2="1830" y2="875" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<text x="1800" y="867" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(45, 112, 166)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">artifacts</text>
-<line x1="2180" y1="875" x2="2240" y2="875" stroke="rgb(45, 112, 166)" stroke-width="4" marker-end="url(#arrow)"/>
-<text x="2210" y="867" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(45, 112, 166)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">EvidenceBundle</text>
-<line x1="1830" y1="875" x2="1730" y2="1175" stroke="rgb(112, 82, 178)" stroke-width="4" marker-end="url(#arrow)" stroke-dasharray="10 8"/>
-<text x="1780" y="1017" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(112, 82, 178)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">failed / below target</text>
-<line x1="1330" y1="1110" x2="1125" y2="950" stroke="rgb(112, 82, 178)" stroke-width="4" marker-end="url(#arrow)" stroke-dasharray="10 8"/>
-<text x="1227" y="1022" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(112, 82, 178)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">replan</text>
-<line x1="265" y1="950" x2="615" y2="1300" stroke="rgb(190, 72, 84)" stroke-width="4" marker-end="url(#arrow)" stroke-dasharray="10 8"/>
-<text x="440" y="1117" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(190, 72, 84)" paint-order="stroke" stroke="#F7FAFC" stroke-width="7">cancel</text>
-<g id="a1"><rect x="90" y="260" width="350" height="150" rx="8" fill="rgb(235, 246, 255)" stroke="rgb(45, 112, 166)" stroke-width="3"/>
-<text x="108" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">1 · User / Web</text>
-<text x="108" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">提交 Baseline</text>
-<text x="108" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">路径、命令、metric 与</text>
-<text x="108" y="378" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">direction</text>
+<text x="70" y="116" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="19" fill="#536779">六泳道展示 Domain 接入、持久化运行、失败重规划与报告交付</text>
+<rect x="55" y="175" width="390" height="1425" rx="10" fill="rgb(248, 250, 252)" fill-opacity=".42" stroke="rgb(99, 115, 129)" stroke-width="2"/>
+<text x="73" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(99, 115, 129)">USER / WEB</text>
+<rect x="455" y="175" width="390" height="1425" rx="10" fill="rgb(239, 247, 255)" fill-opacity=".42" stroke="rgb(37, 99, 151)" stroke-width="2"/>
+<text x="473" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(37, 99, 151)">FASTAPI / DOMAIN BUILDER</text>
+<rect x="855" y="175" width="390" height="1425" rx="10" fill="rgb(238, 250, 246)" fill-opacity=".42" stroke="rgb(32, 119, 95)" stroke-width="2"/>
+<text x="873" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(32, 119, 95)">DOMAIN REGISTRY</text>
+<rect x="1255" y="175" width="390" height="1425" rx="10" fill="rgb(239, 247, 255)" fill-opacity=".42" stroke="rgb(37, 99, 151)" stroke-width="2"/>
+<text x="1273" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(37, 99, 151)">SUPERVISOR / AGENTS</text>
+<rect x="1655" y="175" width="390" height="1425" rx="10" fill="rgb(255, 249, 235)" fill-opacity=".42" stroke="rgb(171, 112, 18)" stroke-width="2"/>
+<text x="1673" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(171, 112, 18)">EXECUTION BACKEND</text>
+<rect x="2055" y="175" width="390" height="1425" rx="10" fill="rgb(238, 250, 246)" fill-opacity=".42" stroke="rgb(32, 119, 95)" stroke-width="2"/>
+<text x="2073" y="206" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="rgb(32, 119, 95)">EVIDENCE / REPORT</text>
+<polyline points="415,352 485,352" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="650,420 650,445 250,445 250,465" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="415,537 485,537" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="815,537 885,537" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="415,905 485,905" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="815,905 885,905" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="1215,905 1285,905" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="1615,905 1685,905" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="2015,905 2085,905" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<polyline points="2250,975 2250,1030 1450,1030 1450,1065" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)" stroke-dasharray="10 8"/>
+<polyline points="1450,1065 1450,975" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)" stroke-dasharray="10 8"/>
+<polyline points="2250,975 2250,1250 1450,1250 1450,1285" fill="none" stroke="rgb(32, 119, 95)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="1850" y="1242" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(32, 119, 95)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">达标 / 预算结束</text>
+<polyline points="1615,1352 2085,1352" fill="none" stroke="rgb(37, 99, 151)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="1850" y="1344" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(37, 99, 151)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">EvidenceBundle</text>
+<polyline points="2250,1420 2250,1445 250,1445 250,1465" fill="none" stroke="rgb(32, 119, 95)" stroke-width="4" marker-end="url(#arrow)"/>
+<text x="1250" y="1437" text-anchor="middle" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" font-weight="700" fill="rgb(32, 119, 95)" paint-order="stroke" stroke="#FBFCFE" stroke-width="7">terminal + report links</text>
+<g id="phase_a"><rect x="75" y="205" width="340" height="52" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="93" y="244" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="#173247">A · DOMAIN ONBOARDING</text>
+<text x="93" y="275" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" fill="#42586A"></text>
 </g>
-<g id="a2"><rect x="500" y="260" width="350" height="150" rx="8" fill="rgb(235, 246, 255)" stroke="rgb(45, 112, 166)" stroke-width="3"/>
-<text x="518" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">2 · FastAPI</text>
-<text x="518" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">校验 workspace 路径边界</text>
-<text x="518" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">POST /domains/drafts</text>
+<g id="user_a"><rect x="85" y="285" width="330" height="135" rx="8" fill="rgb(248, 250, 252)" stroke="rgb(99, 115, 129)" stroke-width="3"/>
+<text x="103" y="324" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">01  Baseline 输入</text>
+<text x="103" y="355" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">工程目录 + 可复现命令</text>
+<text x="103" y="379" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">metric + direction</text>
 </g>
-<g id="a3"><rect x="910" y="260" width="350" height="150" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="928" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">3 · Static Analyzer</text>
-<text x="928" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">AST / argparse /</text>
-<text x="928" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">writes</text>
-<text x="928" y="378" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">不 import、不执行</text>
+<g id="builder_a"><rect x="485" y="285" width="330" height="135" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="503" y="324" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">02  静态生成 draft</text>
+<text x="503" y="355" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">路径校验 + AST 分析</text>
+<text x="503" y="379" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">字段、工具、产物与 warning</text>
 </g>
-<g id="a4"><rect x="1320" y="260" width="350" height="150" rx="8" fill="rgb(255, 247, 225)" stroke="rgb(186, 125, 22)" stroke-width="3"/>
-<text x="1338" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">4 · Human Review</text>
-<text x="1338" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">检查字段、工具、产物、警告</text>
-<text x="1338" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">确认 confirmed_by</text>
+<g id="user_b"><rect x="85" y="465" width="330" height="145" rx="8" fill="rgb(255, 249, 235)" stroke="rgb(171, 112, 18)" stroke-width="3"/>
+<text x="103" y="504" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">03  人工确认契约</text>
+<text x="103" y="535" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">修正目标、观察指标、可调字段</text>
+<text x="103" y="559" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">选择是否 trusted-local verify</text>
 </g>
-<g id="a5"><rect x="1730" y="260" width="390" height="150" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="1748" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">5 · Domain Package</text>
-<text x="1748" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">内容寻址生成 immutable</text>
-<text x="1748" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">contracts</text>
-<text x="1748" y="378" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">可选 trusted-local verify</text>
+<g id="builder_b"><rect x="485" y="465" width="330" height="145" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="503" y="504" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">04  确认并打包</text>
+<text x="503" y="535" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">DomainContract + manifests</text>
+<text x="503" y="559" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">内容寻址 revision</text>
 </g>
-<g id="a6"><rect x="2180" y="260" width="330" height="150" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="2198" y="299" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">6 · DomainRegistry</text>
-<text x="2198" y="330" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">注册 capabilities /</text>
-<text x="2198" y="354" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">freedom level</text>
-<text x="2198" y="378" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">供运行时解析</text>
+<g id="registry_a"><rect x="885" y="465" width="330" height="145" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="903" y="504" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">05  注册 Generated Domain</text>
+<text x="903" y="535" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">GeneratedBaselineDomain</text>
+<text x="903" y="559" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">立即进入 Domain catalog</text>
 </g>
-<g id="b1"><rect x="90" y="800" width="350" height="150" rx="8" fill="rgb(235, 246, 255)" stroke="rgb(45, 112, 166)" stroke-width="3"/>
-<text x="108" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">7 · POST run + SSE</text>
-<text x="108" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">创建 run owner</text>
-<text x="108" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">客户端持续接收事件</text>
+<g id="phase_b"><rect x="75" y="745" width="340" height="52" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="93" y="784" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" font-weight="700" fill="#173247">B · DURABLE AGENT RUN</text>
+<text x="93" y="815" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="14" fill="#42586A"></text>
 </g>
-<g id="b2"><rect x="500" y="800" width="370" height="150" rx="8" fill="rgb(255, 247, 225)" stroke="rgb(186, 125, 22)" stroke-width="3"/>
-<text x="518" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">8 · Checkpoint / HITL</text>
-<text x="518" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">role 前保存</text>
-<text x="518" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">round、budget、owner</text>
-<text x="518" y="918" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">审核可跨进程恢复</text>
+<g id="user_run"><rect x="85" y="835" width="330" height="140" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="103" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">06  创建运行</text>
+<text x="103" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">选择 domain / goal / budget</text>
+<text x="103" y="929" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">订阅 SSE</text>
 </g>
-<g id="b3"><rect x="930" y="800" width="390" height="150" rx="8" fill="rgb(246, 241, 255)" stroke="rgb(112, 82, 178)" stroke-width="3"/>
-<text x="948" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">9 · Plan + Code</text>
-<text x="948" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">消费知识、memory 与失败事实</text>
-<text x="948" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">输出 plan / candidate</text>
-<text x="948" y="918" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">package</text>
+<g id="api_run"><rect x="485" y="835" width="330" height="140" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="503" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">07  创建 run owner</text>
+<text x="503" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">校验请求并解析 DomainContract</text>
 </g>
-<g id="b4"><rect x="1380" y="800" width="390" height="150" rx="8" fill="rgb(255, 247, 225)" stroke="rgb(186, 125, 22)" stroke-width="3"/>
-<text x="1398" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">10 · Sandbox Execute</text>
-<text x="1398" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">ToolRegistry 派发</text>
-<text x="1398" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">容器限额、timeout、强制 kill</text>
+<g id="registry_run"><rect x="885" y="835" width="330" height="140" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="903" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">08  返回 DomainPlugin</text>
+<text x="903" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">capabilities / metric / direction</text>
+<text x="903" y="929" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">tool + artifact contracts</text>
 </g>
-<g id="b5"><rect x="1830" y="800" width="350" height="150" rx="8" fill="rgb(235, 249, 242)" stroke="rgb(40, 132, 101)" stroke-width="3"/>
-<text x="1848" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">11 · Evidence</text>
-<text x="1848" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Evaluator 固定口径复核</text>
-<text x="1848" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">metrics / PSD / trace</text>
+<g id="agent_plan"><rect x="1285" y="835" width="330" height="140" rx="8" fill="rgb(243, 247, 252)" stroke="rgb(70, 91, 112)" stroke-width="3"/>
+<text x="1303" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">09  持久化 Checkpoint / HITL</text>
+<text x="1303" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">恢复 round、budget 与审核状态</text>
+<text x="1303" y="929" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Plan → Gate → 候选策略</text>
 </g>
-<g id="b6"><rect x="2240" y="800" width="300" height="150" rx="8" fill="rgb(246, 241, 255)" stroke="rgb(112, 82, 178)" stroke-width="3"/>
-<text x="2258" y="839" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="21" font-weight="700" fill="#173247">12 · Writing / Terminal</text>
-<text x="2258" y="870" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">EvidenceBundle</text>
-<text x="2258" y="894" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">约束报告</text>
-<text x="2258" y="918" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">SSE 返回唯一终态</text>
+<g id="execution"><rect x="1685" y="835" width="330" height="140" rx="8" fill="rgb(255, 249, 235)" stroke="rgb(171, 112, 18)" stroke-width="3"/>
+<text x="1703" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">10  受治理执行</text>
+<text x="1703" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">ToolRegistry → Sandbox</text>
+<text x="1703" y="929" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">训练、评测、强制取消</text>
 </g>
-<g id="feedback"><rect x="930" y="1110" width="800" height="130" rx="8" fill="rgb(246, 241, 255)" stroke="rgb(112, 82, 178)" stroke-width="3"/>
-<text x="948" y="1149" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="22" font-weight="700" fill="#173247">Failure recovery</text>
-<text x="948" y="1180" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#42586A">失败仅提取事实 → checkpoint → 下一轮 Plan；不让 Reflection 替</text>
-<text x="948" y="1205" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#42586A">LLM 写策略</text>
+<g id="evidence"><rect x="2085" y="835" width="330" height="140" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="2103" y="874" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">11  证据复核</text>
+<text x="2103" y="905" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">结构化指标与 artifacts</text>
+<text x="2103" y="929" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Evaluator / cost / trace</text>
 </g>
-<g id="cancel"><rect x="90" y="1300" width="1050" height="120" rx="8" fill="rgb(255, 239, 240)" stroke="rgb(190, 72, 84)" stroke-width="3"/>
-<text x="108" y="1339" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="22" font-weight="700" fill="#173247">Cancellation path</text>
-<text x="108" y="1370" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#42586A">用户取消 → FastAPI 校验 run owner → 终止容器进程树 → checkpoint 写入</text>
-<text x="108" y="1395" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="17" fill="#42586A">cancelled 终态</text>
+<g id="agent_replan"><rect x="1285" y="1065" width="330" height="145" rx="8" fill="rgb(239, 247, 255)" stroke="rgb(37, 99, 151)" stroke-width="3"/>
+<text x="1303" y="1104" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">12a  事实回传与有界重规划</text>
+<text x="1303" y="1135" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">Reflection 只提取失败事实</text>
+<text x="1303" y="1159" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">未达标且有预算 → 下一轮 Plan</text>
+</g>
+<g id="agent_final"><rect x="1285" y="1285" width="330" height="135" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="1303" y="1324" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">12b  收口</text>
+<text x="1303" y="1355" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">达标或预算结束</text>
+<text x="1303" y="1379" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">独立 final evaluation</text>
+</g>
+<g id="report"><rect x="2085" y="1285" width="330" height="135" rx="8" fill="rgb(238, 250, 246)" stroke="rgb(32, 119, 95)" stroke-width="3"/>
+<text x="2103" y="1324" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">13  Writing + Report</text>
+<text x="2103" y="1355" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">EvidenceBundle → 通用图 / Domain 图</text>
+<text x="2103" y="1379" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">HTML / PDF / reproducibility</text>
+</g>
+<g id="user_done"><rect x="85" y="1465" width="330" height="125" rx="8" fill="rgb(248, 250, 252)" stroke="rgb(99, 115, 129)" stroke-width="3"/>
+<text x="103" y="1504" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="20" font-weight="700" fill="#173247">14  唯一终态</text>
+<text x="103" y="1535" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">SSE 返回状态、最优结果</text>
+<text x="103" y="1559" font-family="Segoe UI,Microsoft YaHei,sans-serif" font-size="16" fill="#42586A">报告查看与下载路径</text>
 </g>
 </svg>
