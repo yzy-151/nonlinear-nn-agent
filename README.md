@@ -2,7 +2,7 @@
 
 面向真实机器学习实验的 Domain-driven Agent Harness。系统允许 LLM 设计实验与生成模型候选，同时由确定性运行时负责契约校验、容器化执行、指标复核、失败恢复、人工审核和证据报告。
 
-当前版本：`v4.9.2`。
+当前版本：`v4.10.0`。
 
 ![Domain 驱动的 Multi-Agent 工作台](docs/assets/ui/v4.9.2-domain-multiagent-ready.png)
 
@@ -43,6 +43,7 @@
 | Durable HITL | SQLite approval、LangGraph checkpoint、稳定 `session_id/thread_id`、恢复与唯一终态 | 审核 payload 脱敏、限长，审批状态原子转换 |
 | Execution Sandbox | Docker 禁网、只读 root、非 root、cap-drop、CPU/内存/PID/tmpfs/timeout 限制 | `trusted_local` 仅用于可信代码，明确不是安全边界 |
 | 可观测性 | REST + SSE、节点图、Timeline、Raw Events、Inspector、latency/token/cost/artifact | UI 状态由真实事件投影并按工作流持久化 |
+| Domain-aware Report | 动态 metric/direction/unit 选优、搜索与终评分离、三类通用科研图、Domain 图片扩展与 EvidenceBundle 写作 | 程序计算最优和差值；WritingAgent 只解释带引用的事实 |
 | 可复现评测 | Agent behavior、搜索策略、运行时压力三层协议；bootstrap 95% CI 与 paired delta | Scripted、真实 LLM、模型训练指标分开报告 |
 
 ## 快速开始
@@ -119,12 +120,18 @@ python examples/domain_onboarding/run_demo.py
 
 1. **PlanAgent** 消费目标、DomainContract、知识、typed memory、历史候选和失败事实，输出带证据引用的实验假设与计划。
 2. **PlanGate** 确定性检查 schema、引用、预算、Domain capability 和设计空间；失败事实进入有界重规划。
-3. **CodingAgent** 只生成 candidate package：模型插件、manifest 与必要元数据；不改变固定训练、评测、NMSE 和 PSD 口径。
-4. **ExecutionAgent** 通过 ToolRegistry 校验 entrypoint、路径、AST、smoke、参数预算、必需 artifact 和目标指标，再由容器后端执行。
+3. **CodingAgent** 在模型插件域只生成 candidate package、manifest 与必要元数据；受控生成域不写代码，只投影经审核的 config。
+4. **ExecutionAgent** 通过 ToolRegistry 校验 entrypoint、路径、AST、smoke、预算、必需 artifact 和 Domain 指标，再由对应执行后端运行。
 5. **Reflection** 只提取已验证事实，不用硬编码策略替 LLM 决策。
-6. **WritingAgent** 消费 EvidenceBundle、完整 round 历程、成本与最终复评结果，输出 HTML/PDF；不存在的引用或数字会被 fidelity gate 拒绝。
+6. **WritingAgent** 消费 EvidenceBundle、完整 round 历程、成本与最终复评结果，输出带引用的中文分析；不存在的引用或数字会被 fidelity gate 拒绝。`DomainReportAnalyzer` 确定性选择搜索最优、计算目标差距并区分独立终评，LLM 不负责数值排序。
 
 失败不会等整轮结束才处理：PlanGate/Coding/Execution 的结构化错误在当前边界进入 checkpoint，并在重试预算内回到对应规划链路。异步细节见上方时序图。
+
+### Domain-aware 实验报告
+
+内置域与用户生成域都经过 WritingAgent。报告不再假定指标一定是 NMSE：`metric`、`direction`、`unit` 和 `target` 来自当前 `DomainContract`，`minimize` 与 `maximize` 使用同一确定性分析器。
+
+即使 Baseline 只输出 JSON 和文本，报告仍自动生成候选性能对比、best-so-far 和各轮最优三张科研图；如果 Domain 额外产生 PSD、混淆矩阵或预测曲线等图片，则作为领域产物追加。HTML/PDF 明确分离搜索最优与最终评测，并保留原始 JSON、图表、失败事实、成本和复现命令。
 
 ## 量化证据
 

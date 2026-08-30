@@ -37,6 +37,29 @@ class _Writing:
     pass
 
 
+class _Narrative:
+    def to_dict(self):
+        return {
+            "schema_version": 1,
+            "task_id": "synthetic-writing",
+            "sections": {
+                "executive_summary": {
+                    "text": "动态指标证据已进入 WritingAgent。",
+                    "evidence_refs": ["aggregate:performance"],
+                }
+            },
+        }
+
+
+class _RecordingWriting:
+    def __init__(self):
+        self.bundles = []
+
+    def write(self, bundle):
+        self.bundles.append(bundle)
+        return _Narrative()
+
+
 class TestDomainDrivenMultiAgent(unittest.TestCase):
     def _runtime(self, root: Path) -> MultiAgentRuntime:
         registry = build_default_domain_registry()
@@ -155,6 +178,101 @@ class TestDomainDrivenMultiAgent(unittest.TestCase):
         self.assertEqual(source["executions"][0]["primary_metric_value"], 0.04)
         self.assertNotIn("nmse_db", source["executions"][0])
         self.assertNotIn("psd_path", source["executions"][0])
+
+    def test_generic_report_source_keeps_round_cost_and_final_evaluation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = self._runtime(Path(tmp))
+            source = runtime._report_source(
+                {
+                    "run_id": "synthetic-final",
+                    "goal": "minimize validation error",
+                    "plan": {"hypotheses": [], "candidate_experiments": []},
+                    "round_records": [
+                        {"round_index": 1, "experiment_ids": []},
+                        {"round_index": 2, "experiment_ids": ["r2-c1"]},
+                    ],
+                    "exploration_outcomes": [
+                        {
+                            "experiment_id": "r2-c1",
+                            "round_index": 2,
+                            "candidate": {
+                                "implementation_source": "domain_config",
+                                "model_type": "polynomial",
+                                "config": {"degree": 5, "reg_strength": 0.001},
+                            },
+                            "execution_result": {
+                                "status": "completed",
+                                "metrics": {"val_mse": 0.04, "fit_seconds": 0.2},
+                                "artifacts": ["reports/r2-c1/metrics.json"],
+                                "cost_usd": 0.013,
+                            },
+                        }
+                    ],
+                    "final_evaluation": {
+                        "source_experiment_id": "r2-c1",
+                        "evaluation_kind": "final",
+                        "candidate": {
+                            "implementation_source": "domain_config",
+                            "model_type": "polynomial",
+                            "config": {"degree": 5, "reg_strength": 0.001},
+                        },
+                        "status": "completed",
+                        "metrics": {"val_mse": 0.045, "fit_seconds": 0.25},
+                        "artifacts": ["reports/r2-c1-final/metrics.json"],
+                        "cost_usd": 0.007,
+                    },
+                }
+            )
+
+        run = source["executions"][0]
+        self.assertEqual(run["round_index"], 2)
+        self.assertEqual(run["cost_usd"], 0.013)
+        self.assertEqual(run["metrics"]["fit_seconds"], 0.2)
+        self.assertEqual(source["final_evaluation"]["run_id"], "r2-c1-final")
+        self.assertEqual(
+            source["final_evaluation"]["primary_metric_value"], 0.045
+        )
+        self.assertEqual(
+            source["final_evaluation"]["artifacts"],
+            ["reports/r2-c1-final/metrics.json"],
+        )
+
+    def test_controlled_domain_writing_uses_dynamic_evidence_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runtime = self._runtime(Path(tmp))
+            writing = _RecordingWriting()
+            runtime._writing = writing
+            result = runtime._writing_worker(
+                {
+                    "run_id": "synthetic-writing",
+                    "goal": "minimize validation error",
+                    "plan": {"hypotheses": [], "candidate_experiments": []},
+                    "round_records": [
+                        {"round_index": 1, "experiment_ids": ["r1-c1"]}
+                    ],
+                    "exploration_outcomes": [
+                        {
+                            "experiment_id": "r1-c1",
+                            "candidate": {
+                                "implementation_source": "domain_config",
+                                "config": {"degree": 5, "reg_strength": 0.001},
+                            },
+                            "execution_result": {
+                                "status": "completed",
+                                "metrics": {"val_mse": 0.04},
+                                "artifacts": [],
+                            },
+                        }
+                    ],
+                }
+            )
+
+            rendered = (Path(tmp) / result["html_path"]).read_text(encoding="utf-8")
+
+        self.assertEqual(len(writing.bundles), 1)
+        aggregate = writing.bundles[0].records["aggregate:performance"]["value"]
+        self.assertEqual(aggregate["metric_name"], "val_mse")
+        self.assertIn("动态指标证据已进入 WritingAgent", rendered)
 
 
 if __name__ == "__main__":

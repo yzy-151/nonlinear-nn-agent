@@ -53,6 +53,16 @@ python agent.py serve --host 127.0.0.1 --port 8000
 - 每个实验的配置、状态、主指标和参数量；
 - WritingAgent 报告及 ExecutionAgent 产物路径。
 
+从 `v4.10.0` 开始，用户生成域不再走“仅罗列结果”的降级模板。所有 Domain 都会进入 WritingAgent，但职责严格分开：
+
+- `DomainReportAnalyzer` 按 `minimize/maximize` 确定性选择搜索最优，计算目标差距、基线提升和最终评测差值；
+- WritingAgent 读取动态 EvidenceBundle，解释每轮假设、结果、失败和调整，不能自行计算或改写最优值；
+- 没有自定义图片的 Domain 也会生成候选对比、best-so-far、各轮最优三张图；
+- PSD、混淆矩阵、预测曲线等图片如果出现在 artifact 中，会追加到 Domain 专属产物章节；
+- HTML、PDF、原始 JSON 和 PNG 路径都显示在 Writing 节点产物中。
+
+报告中的“搜索最优”和“最终评测”不是同一概念：前者从搜索候选中选择，后者使用选中配置独立复跑。面试或排障时应同时查看两者，不能只引用搜索阶段最好值。
+
 需要排查时，点击对应节点，再查看右侧 Inspector 的 Inputs、Outputs 和 Raw payload。不要仅凭最终标题判断成功；应同时确认 terminal status、主指标和必需 artifacts。
 
 ## 6. 常见错误

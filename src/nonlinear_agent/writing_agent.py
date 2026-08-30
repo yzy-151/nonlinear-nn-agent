@@ -227,6 +227,116 @@ class EvidenceBundle:
             allowed_numbers=tuple(sorted(set(numbers))),
         )
 
+    @classmethod
+    def from_domain_source(cls, source: dict[str, Any]) -> "EvidenceBundle":
+        """Build cited writing evidence for an arbitrary DomainContract metric."""
+        from nonlinear_agent.reporting.domain_analysis import analyze_domain_report
+
+        analysis = analyze_domain_report(source)
+        best = analysis.best_search
+        fallback_name = (
+            best.model_type
+            if best is not None and best.model_type
+            else str(source.get("domain_id") or "domain-candidate")
+        )
+        architecture = ArchitectureGraphSpec.from_dict(None, fallback_name=fallback_name)
+        records: dict[str, dict[str, Any]] = {
+            "task:goal": {"kind": "goal", "value": str(source.get("goal") or "")},
+            "task:limits": {
+                "kind": "limits",
+                "value": str(source.get("limits") or ""),
+            },
+            "objective:primary": {
+                "kind": "objective",
+                "value": {
+                    "metric": analysis.metric_name,
+                    "direction": analysis.direction,
+                    "target": analysis.target,
+                    "unit": analysis.unit,
+                },
+            },
+            "plan:hypotheses": {
+                "kind": "plan",
+                "value": list(dict(source.get("plan") or {}).get("hypotheses", [])),
+            },
+            f"architecture:{architecture.name}": {
+                "kind": "model_descriptor",
+                "value": architecture.to_dict(),
+            },
+        }
+        for key, value in dict(source.get("constraints") or {}).items():
+            records[f"constraint:{key}"] = {"kind": "constraint", "value": value}
+        for run in analysis.search_runs:
+            records[f"metric:{run.run_id}"] = {
+                "kind": "execution_metrics",
+                "value": run.to_dict(),
+            }
+            for index, path in enumerate(run.artifacts, start=1):
+                records[f"artifact:{run.run_id}:{index}"] = {
+                    "kind": "artifact",
+                    "value": {"path": path, "run_id": run.run_id},
+                }
+        if analysis.final_evaluation is not None:
+            final = analysis.final_evaluation
+            records[f"final:{final.run_id}"] = {
+                "kind": "final_evaluation",
+                "value": final.to_dict(),
+            }
+        for index, item in enumerate(source.get("round_records") or [], start=1):
+            round_index = int(item.get("round_index", index))
+            records[f"round:{round_index}:decision"] = {
+                "kind": "round_decision",
+                "value": dict(item),
+            }
+        for index, item in enumerate(source.get("failure_cases") or [], start=1):
+            failure_id = str(item.get("id") or index)
+            records[f"failure:{failure_id}"] = {
+                "kind": "failure",
+                "value": dict(item),
+            }
+        records["aggregate:performance"] = {
+            "kind": "derived_metrics",
+            "value": {
+                "metric_name": analysis.metric_name,
+                "direction": analysis.direction,
+                "unit": analysis.unit,
+                "target": analysis.target,
+                "search_execution_count": len(analysis.search_runs),
+                "successful_count": analysis.successful_count,
+                "failed_count": analysis.failed_count,
+                "target_hit_count": analysis.target_hit_count,
+                "best_search_run_id": best.run_id if best else None,
+                "best_search_value": best.metric_value if best else None,
+                "best_search_config": best.config if best else None,
+                "final_evaluation_run_id": (
+                    analysis.final_evaluation.run_id
+                    if analysis.final_evaluation is not None
+                    else None
+                ),
+                "final_evaluation_value": (
+                    analysis.final_evaluation.metric_value
+                    if analysis.final_evaluation is not None
+                    else None
+                ),
+                "baseline_value": analysis.baseline_value,
+                "improvement_from_baseline": analysis.improvement_from_baseline,
+                "target_gap": analysis.target_gap,
+                "final_generalization_gap": analysis.final_generalization_gap,
+                "total_cost_usd": analysis.total_cost_usd,
+            },
+        }
+        numbers = _collect_numbers(source)
+        numbers.extend(_collect_numbers(records["aggregate:performance"]))
+        return cls(
+            task_id=str(source.get("task_id") or "unknown"),
+            goal=str(source.get("goal") or ""),
+            constraints=dict(source.get("constraints") or {}),
+            architecture=architecture,
+            records=records,
+            evidence_ids=frozenset(records),
+            allowed_numbers=tuple(sorted(set(numbers))),
+        )
+
     def to_prompt_payload(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
@@ -551,9 +661,12 @@ def _writing_prompt(bundle: EvidenceBundle) -> str:
         "Every section must cite existing evidence IDs. Do not state a number "
         "unless it appears in the evidence payload. Describe the actual graph "
         "nodes and operations; never infer architecture from a model name. "
+        "When ModelDescriptor has descriptor_available=false, explicitly say "
+        "that executable architecture evidence was not supplied and analyze "
+        "the verified config and metrics instead. "
         "When round_decision evidence exists, round_journey must explain the "
-        "hypothesis, three attempts, observed facts, and next adjustment while "
-        "citing every round decision record.\n\n"
+        "hypothesis, recorded attempts, observed facts, and next adjustment for "
+        "each available round while citing every round decision record.\n\n"
         f"EvidenceBundle:\n{json.dumps(bundle.to_prompt_payload(), ensure_ascii=False, sort_keys=True)}\n\n"
         f"Required schema:\n{json.dumps(schema, ensure_ascii=False)}"
     )

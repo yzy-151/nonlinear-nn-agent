@@ -68,6 +68,26 @@ class _SequenceRouter:
 
 
 class WritingAgentTest(unittest.TestCase):
+    def test_domain_evidence_bundle_uses_dynamic_metric_and_final_evaluation(self):
+        from tests.test_domain_reporting import _source as _domain_source
+        from nonlinear_agent.writing_agent import EvidenceBundle, _writing_prompt
+
+        bundle = EvidenceBundle.from_domain_source(_domain_source("maximize"))
+
+        self.assertIn("objective:primary", bundle.evidence_ids)
+        self.assertIn("metric:r2-c1", bundle.evidence_ids)
+        self.assertIn("final:r2-c1-final", bundle.evidence_ids)
+        aggregate = bundle.records["aggregate:performance"]["value"]
+        self.assertEqual(aggregate["metric_name"], "quality_score")
+        self.assertEqual(aggregate["direction"], "maximize")
+        self.assertEqual(aggregate["best_search_run_id"], "r2-c1")
+        self.assertEqual(aggregate["best_search_value"], 0.83)
+        self.assertEqual(aggregate["final_evaluation_value"], 0.84)
+        self.assertNotIn("average_nmse_db", aggregate)
+        prompt = _writing_prompt(bundle)
+        self.assertNotIn("three attempts", prompt)
+        self.assertIn("descriptor_available=false", prompt)
+
     def test_writing_agent_repairs_one_fidelity_failure(self):
         from nonlinear_agent.writing_agent import EvidenceBundle, WritingAgent
 

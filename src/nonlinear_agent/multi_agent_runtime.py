@@ -981,7 +981,9 @@ class MultiAgentRuntime:
 
     def _writing_worker(self, request: dict[str, Any]) -> dict[str, Any]:
         source = self._report_source(request)
-        if self._freedom_level == "controlled":
+        if source.get("objective"):
+            bundle = EvidenceBundle.from_domain_source(source)
+            narrative = self._writing.write(bundle)
             source["cost_usd"] = self._router.total_cost()
             from nonlinear_agent.reporting.domain_report import write_domain_report
 
@@ -989,6 +991,7 @@ class MultiAgentRuntime:
                 workspace=self._root,
                 task_source=source,
                 output_dir=f"reports/{_identifier(request['run_id'])}/task-report",
+                narrative=narrative.to_dict(),
             )
         bundle = EvidenceBundle.from_task_source(source)
         narrative = self._writing.write(bundle)
@@ -1022,7 +1025,10 @@ class MultiAgentRuntime:
         return destination.relative_to(self._root).as_posix()
 
     def _report_source(self, request: dict[str, Any]) -> dict[str, Any]:
-        if self._freedom_level == "controlled":
+        if (
+            self._freedom_level == "controlled"
+            or self._contract.domain_id != "nonlinear-modeling"
+        ):
             return self._generic_report_source(request)
         if request.get("exploration_outcomes"):
             return self._batch_report_source(request)
@@ -1086,6 +1092,12 @@ class MultiAgentRuntime:
     def _generic_report_source(self, request: dict[str, Any]) -> dict[str, Any]:
         plan = dict(request.get("plan") or {})
         run_id = _identifier(request["run_id"])
+        round_records = list(request.get("round_records") or [])
+        experiment_rounds = {
+            str(experiment_id): int(record.get("round_index", index))
+            for index, record in enumerate(round_records, start=1)
+            for experiment_id in record.get("experiment_ids", [])
+        }
         raw_outcomes = list(request.get("exploration_outcomes") or [])
         if not raw_outcomes:
             raw_outcomes = [
@@ -1099,38 +1111,60 @@ class MultiAgentRuntime:
                     ),
                 }
             ]
+        def report_record(
+            outcome: dict[str, Any], *, evaluation_kind: str = "search"
+        ) -> dict[str, Any]:
+            candidate = dict(outcome.get("candidate") or {})
+            execution = dict(outcome.get("execution_result") or outcome)
+            metrics = dict(execution.get("metrics") or {})
+            value = metrics.get(self._objective.metric)
+            source_id = str(
+                outcome.get("experiment_id")
+                or outcome.get("source_experiment_id")
+                or run_id
+            )
+            experiment_id = (
+                f"{source_id}-final" if evaluation_kind == "final" else source_id
+            )
+            return {
+                "run_id": experiment_id,
+                "source_experiment_id": (
+                    source_id if evaluation_kind == "final" else ""
+                ),
+                "evaluation_kind": evaluation_kind,
+                "round_index": experiment_rounds.get(
+                    source_id, outcome.get("round_index")
+                ),
+                "status": str(
+                    execution.get("status") or outcome.get("status") or "unknown"
+                ),
+                "implementation_source": str(
+                    candidate.get("implementation_source") or "domain_config"
+                ),
+                "model_type": str(
+                    candidate.get("model_type") or self._contract.domain_id
+                ),
+                "config": _candidate_config(candidate),
+                "metrics": metrics,
+                "primary_metric_name": self._objective.metric,
+                "primary_metric_value": value,
+                "target_hit": (
+                    value is not None and self._objective.target_hit(float(value))
+                ),
+                "cost_usd": execution.get("cost_usd"),
+                "artifacts": [
+                    str(item) for item in execution.get("artifacts", [])
+                ],
+            }
+
         executions: list[dict[str, Any]] = []
         failures: list[dict[str, Any]] = []
         for index, outcome in enumerate(raw_outcomes, start=1):
-            candidate = dict(outcome.get("candidate") or {})
             execution = dict(outcome.get("execution_result") or {})
-            metrics = dict(execution.get("metrics") or {})
-            value = metrics.get(self._objective.metric)
             experiment_id = str(
                 outcome.get("experiment_id") or f"candidate-{index}"
             )
-            executions.append(
-                {
-                    "run_id": experiment_id,
-                    "status": str(execution.get("status") or outcome.get("status") or "unknown"),
-                    "implementation_source": str(
-                        candidate.get("implementation_source") or "domain_config"
-                    ),
-                    "model_type": str(
-                        candidate.get("model_type") or self._contract.domain_id
-                    ),
-                    "config": _candidate_config(candidate),
-                    "metrics": metrics,
-                    "primary_metric_name": self._objective.metric,
-                    "primary_metric_value": value,
-                    "target_hit": (
-                        value is not None and self._objective.target_hit(float(value))
-                    ),
-                    "artifacts": [
-                        str(item) for item in execution.get("artifacts", [])
-                    ],
-                }
-            )
+            executions.append(report_record(dict(outcome)))
             if executions[-1]["status"] != "completed":
                 failures.append(
                     {
@@ -1139,6 +1173,12 @@ class MultiAgentRuntime:
                         "error": str(execution.get("error") or "experiment failed"),
                     }
                 )
+        final_source = dict(request.get("final_evaluation") or {})
+        final_evaluation = (
+            report_record(final_source, evaluation_kind="final")
+            if final_source
+            else None
+        )
         return {
             "task_id": run_id,
             "domain_id": self._contract.domain_id,
@@ -1156,8 +1196,10 @@ class MultiAgentRuntime:
                 ],
             },
             "plan": plan,
-            "round_records": list(request.get("round_records") or []),
+            "round_records": round_records,
             "executions": executions,
+            "final_evaluation": final_evaluation,
+            "baseline": dict(request.get("baseline") or {}),
             "failure_cases": failures,
             "cost_usd": self._router.total_cost(),
             "reproduce_command": (
