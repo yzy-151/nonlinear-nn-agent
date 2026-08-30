@@ -25,6 +25,7 @@ dependencies = [
 retrieval = ["transformers>=4,<6"]
 postgres = ["psycopg[binary]>=3,<4"]
 pdf-test = ["pymupdf>=1.23,<2", "pdfplumber>=0.11,<1"]
+handbook = ["markdown>=3,<4", "pymupdf>=1.23,<2", "pdfplumber>=0.11,<1"]
 
 [project.scripts]
 nonlinear-agent = "nonlinear_agent.cli:main"

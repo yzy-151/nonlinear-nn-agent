@@ -1,0 +1,104 @@
+{
+  "project": "nonlinear-nn-agent",
+  "version": "4.10.0",
+  "policy": {
+    "implemented": "Current code or tests prove the mechanism exists.",
+    "experiment": "Versioned raw result proves the number under the stated protocol.",
+    "future": "Design answer only; never present as shipped capability."
+  },
+  "claims": [
+    {
+      "id": "impl-domain-contract", "kind": "implemented",
+      "statement": "DomainContract unifies objective metric, direction, target, capabilities, required artifacts and observations.",
+      "sources": [{"path": "src/nonlinear_agent/domains/contracts.py", "symbol": "DomainContract"}, {"path": "src/nonlinear_agent/domains/registry.py", "symbol": "DomainRegistry"}]
+    },
+    {
+      "id": "impl-domain-onboarding", "kind": "implemented",
+      "statement": "Domain Builder statically extracts argparse fields and output writes, then persists an immutable content-addressed package after human confirmation.",
+      "sources": [{"path": "src/nonlinear_agent/domains/builder.py", "symbol": "build_domain_draft"}, {"path": "examples/domain_onboarding/README.md", "symbol": "Baseline to Domain Demo"}]
+    },
+    {
+      "id": "impl-generated-domain", "kind": "implemented",
+      "statement": "Confirmed generated packages are adapted to GeneratedBaselineDomain and resolved fail-closed by DomainRegistry.",
+      "sources": [{"path": "src/nonlinear_agent/domains/generated.py", "symbol": "GeneratedBaselineDomain"}, {"path": "src/nonlinear_agent/domains/registry.py", "symbol": "_register_generated_domains"}]
+    },
+    {
+      "id": "impl-plan-gate", "kind": "implemented",
+      "statement": "PlanGate checks schema, parameter budget, citations and duplicate candidates before execution.",
+      "sources": [{"path": "src/nonlinear_agent/plan_gate.py", "symbol": "PlanGate"}, {"path": "src/nonlinear_agent/supervisor_graph.py", "symbol": "plan_gate_node"}]
+    },
+    {
+      "id": "impl-coding-boundary", "kind": "implemented",
+      "statement": "CodingAgent emits a bounded candidate package with Python source and manifest, canonicalizes the entrypoint, rejects forbidden capabilities and repairs against deterministic failure facts.",
+      "sources": [{"path": "src/nonlinear_agent/coding_agent.py", "symbol": "CodeChangePlan"}, {"path": "src/nonlinear_agent/coding_agent.py", "symbol": "CodingAgent.generate_candidate"}]
+    },
+    {
+      "id": "impl-double-track", "kind": "implemented",
+      "statement": "The runtime supports an open model-plugin path and a registered-model controlled-search path selected by domain capabilities and freedom level.",
+      "sources": [{"path": "src/nonlinear_agent/supervisor_graph.py", "symbol": "coding_node"}, {"path": "src/nonlinear_agent/model_plugins/registry.py", "symbol": "CandidateRegistry"}, {"path": "src/nonlinear_agent/domains/contracts.py", "symbol": "DomainCapabilities"}]
+    },
+    {
+      "id": "impl-execution-gates", "kind": "implemented",
+      "statement": "Execution uses structured tool dispatch and deterministic schema, path, source, smoke, budget, metric and artifact checks rather than trusting model prose.",
+      "sources": [{"path": "src/nonlinear_agent/execution_agent.py", "symbol": "ExecutionAgent"}, {"path": "src/nonlinear_agent/tools.py", "symbol": "ToolRegistry"}, {"path": "src/nonlinear_agent/model_plugins/execution.py", "symbol": "execute_model_plugin"}]
+    },
+    {
+      "id": "impl-reflection-facts", "kind": "implemented",
+      "statement": "Reflection deterministically extracts status, errors, best metric and failure facts; strategy remains the next Planner LLM's responsibility.",
+      "sources": [{"path": "src/nonlinear_agent/reflection.py", "symbol": "ReflectionPolicy"}, {"path": "src/nonlinear_agent/supervisor_graph.py", "symbol": "_planner_round_records"}]
+    },
+    {
+      "id": "impl-context-memory", "kind": "implemented",
+      "statement": "Planner context combines top-k knowledge with top-k valid namespaced memories, while long history is compressed but retained in full artifacts.",
+      "sources": [{"path": "src/nonlinear_agent/memory/planner_context.py", "symbol": "PlannerContextBuilder"}, {"path": "src/nonlinear_agent/context_memory.py", "symbol": "HistoryCompressor"}]
+    },
+    {
+      "id": "impl-durable-runtime", "kind": "implemented",
+      "statement": "LangGraph checkpoint, persistent approval state, run ownership, cancellation and a single terminal state form the durable runtime boundary.",
+      "sources": [{"path": "src/nonlinear_agent/supervisor_graph.py", "symbol": "build_multi_agent_graph"}, {"path": "src/nonlinear_agent/approval.py", "symbol": "ApprovalStore"}, {"path": "src/nonlinear_agent/process_registry.py", "symbol": "ProcessRegistry"}, {"path": "src/nonlinear_agent/run_control.py", "symbol": "RunControl"}]
+    },
+    {
+      "id": "impl-sandbox-boundary", "kind": "implemented",
+      "statement": "The research sandbox uses Docker with network and resource restrictions; trusted_local is explicitly not a security boundary.",
+      "sources": [{"path": "src/nonlinear_agent/execution_backends.py", "symbol": "DockerExecutionBackend"}, {"path": "docs/superpowers/specs/2026-08-28-domain-runtime-hardening-design.md", "symbol": "Execution Sandbox"}]
+    },
+    {
+      "id": "impl-evidence-report", "kind": "implemented",
+      "statement": "Domain-aware reporting separates search best from final evaluation, computes ordering deterministically and constrains WritingAgent to EvidenceBundle references.",
+      "sources": [{"path": "src/nonlinear_agent/reporting/domain_analysis.py", "symbol": "DomainReportAnalyzer"}, {"path": "src/nonlinear_agent/reporting/fidelity.py", "symbol": "validate_report_fidelity"}, {"path": "src/nonlinear_agent/writing_agent.py", "symbol": "WritingAgent"}]
+    },
+    {
+      "id": "exp-real-llm-10case", "kind": "experiment",
+      "statement": "On the stored 10-case real-LLM protocol, target hit rate was 90%, planner success rate 92.59%, best validation NMSE -42.43 dB and estimated model cost $0.0647.",
+      "protocol": "real-llm-10-case-v1", "sample_size": "10 cases", "provider": "DeepSeek API",
+      "metrics": {"target_hit_rate": 0.9, "planner_success_rate": 0.9259259259259259, "best_nmse_db": -42.42519559502256, "estimated_cost_usd": 0.06465793},
+      "sources": [{"path": "docs/examples/benchmark-results-real-llm.json", "symbol": "summary"}]
+    },
+    {
+      "id": "exp-agent-pass-rate", "kind": "experiment",
+      "statement": "On 18 deterministic fault tasks with three attempts each, real-LLM pass@1 improved from 77.78% to 94.44% and pass@3 reached 100%.",
+      "protocol": "evidence-pack-v1-real-llm-fault-fixture", "sample_size": "18 tasks, 54 attempts after improvement", "provider": "DeepSeek API",
+      "metrics": {"pass_at_1_before": 0.7777777777777778, "pass_at_1_after": 0.9444444444444444, "pass_at_3_after": 1.0},
+      "sources": [{"path": "docs/assets/evidence/v1/evidence-summary.json", "symbol": "agent_behavior"}, {"path": "docs/assets/evidence/v1/agent-pass-rate.png", "symbol": "figure"}]
+    },
+    {
+      "id": "exp-search-priors", "kind": "experiment",
+      "statement": "In a 3-seed, 30-effective-trial-per-method search ablation, history+facts+priors reached 53.33% mean target hit rate versus 33.33% for direct LLM search; the small sample does not establish broad statistical generality.",
+      "protocol": "search-ablation-1.9.0", "sample_size": "3 seeds, 30 effective trials per method", "provider": "stored LLM search protocol",
+      "metrics": {"llm_direct_target_hit_rate_mean": 0.3333333333333333, "llm_history_facts_priors_target_hit_rate_mean": 0.5333333333333333},
+      "sources": [{"path": "docs/assets/evidence/v1/evidence-summary.json", "symbol": "search_quality"}, {"path": "docs/assets/evidence/v1/search-convergence.png", "symbol": "figure"}]
+    },
+    {
+      "id": "exp-runtime-reliability", "kind": "experiment",
+      "statement": "A stored 300-request runtime stress protocol at concurrency 8 with 15% injected failures recorded zero duplicate executions, zero event loss, 100% terminal consistency and 45/45 recovery.",
+      "protocol": "evidence-pack-v1-runtime-stress", "sample_size": "300 requests, concurrency 8, 45 injected failures", "provider": "deterministic runtime stress", "no_llm_reasoning_claim": true,
+      "metrics": {"duplicate_execution_rate": 0.0, "event_loss_rate": 0.0, "terminal_consistency": 1.0, "recovery_rate": 1.0},
+      "sources": [{"path": "docs/assets/evidence/v1/evidence-summary.json", "symbol": "runtime_reliability"}, {"path": "docs/assets/evidence/v1/engineering-improvement.png", "symbol": "figure"}]
+    },
+    {
+      "id": "future-distributed-runtime", "kind": "future",
+      "statement": "A production deployment would replace local SQLite/process ownership with distributed leases, durable queues and externally managed secrets.",
+      "sources": [{"path": "docs/diagnostics/agent-engineering-review-2026-08-10.md", "symbol": "residual risks"}]
+    }
+  ]
+}
