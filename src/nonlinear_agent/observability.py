@@ -9,6 +9,14 @@ from typing import Any, Callable, Iterator
 
 
 _SECRET_PARTS = ("api_key", "apikey", "authorization", "token", "secret", "password")
+_SAFE_TOKEN_COUNTERS = {
+    "prompt_tokens",
+    "completion_tokens",
+    "input_tokens",
+    "output_tokens",
+    "total_tokens",
+    "token_budget",
+}
 
 
 def sanitize_payload(value: Any, *, max_string_length: int = 20_000) -> Any:
@@ -18,7 +26,9 @@ def sanitize_payload(value: Any, *, max_string_length: int = 20_000) -> Any:
         for raw_key, item in value.items():
             key = str(raw_key)
             normalized = key.lower().replace("-", "_")
-            if any(part in normalized for part in _SECRET_PARTS):
+            if normalized in _SAFE_TOKEN_COUNTERS and isinstance(item, (int, float)):
+                result[key] = item
+            elif any(part in normalized for part in _SECRET_PARTS):
                 result[key] = "[REDACTED]"
             else:
                 result[key] = sanitize_payload(
@@ -73,6 +83,9 @@ class LangfuseTelemetry:
         propagate_attributes: Callable[..., Any] | None = None,
         max_string_length: int = 20_000,
     ):
+        os.environ.setdefault(
+            "OTEL_SERVICE_NAME", os.environ.get("NNAGENT_SERVICE_NAME", "nnagent")
+        )
         credentials_present = bool(
             os.environ.get("LANGFUSE_PUBLIC_KEY")
             and os.environ.get("LANGFUSE_SECRET_KEY")
@@ -206,9 +219,69 @@ class LangfuseTelemetry:
                 return
             yield _NoOpObservation()
 
+    def span_event(
+        self,
+        name: str,
+        payload: dict[str, Any],
+        *,
+        event_kind: str = "timeline",
+    ) -> None:
+        """Record a point-in-time event using a supported Langfuse span type."""
+        status = str(payload.get("status") or "").lower()
+        metadata = {
+            "event_kind": str(event_kind),
+            "role": str(payload.get("role") or ""),
+            "status": status,
+            "round_index": int(payload.get("round_index") or 1),
+        }
+        with self.observation(
+            name,
+            as_type="span",
+            input=payload,
+            metadata=metadata,
+        ) as event:
+            update: dict[str, Any] = {"output": {"recorded": True}}
+            if status in {"failed", "error", "invalid_plan", "cancelled"}:
+                update.update(
+                    level="ERROR",
+                    status_message=str(
+                        payload.get("error")
+                        or dict(payload.get("failure_facts") or {}).get("error")
+                        or status
+                    ),
+                )
+            event.update(**update)
+
     def event(self, name: str, payload: dict[str, Any]) -> None:
-        with self.observation(name, as_type="event", input=payload) as event:
-            event.update(output={"recorded": True})
+        """Compatibility alias for callers written before span_event existed."""
+        self.span_event(name, payload)
+
+    def score_trace(
+        self,
+        name: str,
+        value: float | bool | str,
+        *,
+        data_type: str | None = None,
+        comment: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
+        if not self.enabled or self._client is None:
+            return
+        kwargs: dict[str, Any] = {
+            "name": str(name),
+            "value": value,
+            "metadata": sanitize_payload(
+                metadata or {}, max_string_length=self.max_string_length
+            ),
+        }
+        if data_type:
+            kwargs["data_type"] = str(data_type)
+        if comment:
+            kwargs["comment"] = str(comment)[:1000]
+        try:
+            self._client.score_current_trace(**kwargs)
+        except Exception:
+            return
 
     def flush(self) -> None:
         if not self.enabled or self._client is None:

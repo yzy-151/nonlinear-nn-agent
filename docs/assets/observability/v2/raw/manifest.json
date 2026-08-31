@@ -1,0 +1,26 @@
+{
+  "01-session-overview.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/sessions/langfuse-gap-v2-acceptance-3x4?viewId=__langfuse_with_io__&filter=hasInput%3Bboolean%3B%3B%3D%3Btrue%2ChasOutput%3Bboolean%3B%3B%3D%3Btrue",
+    "title": "Sessions | Langfuse"
+  },
+  "02-trace-overview.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/traces/366c7d838f09e91aa8a719396291e696",
+    "title": "Tracing | Langfuse"
+  },
+  "03-plan-gate-guardrail.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/traces/366c7d838f09e91aa8a719396291e696?observation=0ea4b873c9b4475c",
+    "title": "Tracing | Langfuse"
+  },
+  "04-execution-candidate.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/traces/366c7d838f09e91aa8a719396291e696?observation=d8793582df50428a",
+    "title": "Tracing | Langfuse"
+  },
+  "05-execution-stage.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/traces/366c7d838f09e91aa8a719396291e696?observation=1f54cddcf73a31dc",
+    "title": "Tracing | Langfuse"
+  },
+  "06-scores-and-summary.png": {
+    "url": "https://cloud.langfuse.com/project/cmtglro2v0hcuad0dn7wxpei4/traces/366c7d838f09e91aa8a719396291e696?traceTab=scores",
+    "title": "Tracing | Langfuse"
+  }
+}

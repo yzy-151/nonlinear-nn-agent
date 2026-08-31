@@ -29,8 +29,10 @@ FastAPI SSE 服务层 ====================================================
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
+import subprocess
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -38,6 +40,56 @@ from typing import Any, AsyncIterator, Dict, Optional
 
 # Per-session cancel events: set by POST /cancel/{session_id}, checked by streaming loops
 _cancel_events: dict[str, asyncio.Event] = {}
+
+
+def _domain_operation_id(candidate_root: Path, payload: dict[str, Any]) -> str:
+    """Stable correlation id shared by preview, confirm and verify requests."""
+    identity = {
+        "baseline_root": str(candidate_root).lower(),
+        "baseline_command": str(payload.get("baseline_command") or ""),
+        "primary_metric": str(payload.get("primary_metric") or ""),
+        "direction": str(payload.get("direction") or ""),
+        "target": payload.get("target"),
+        "model_entrypoint": str(payload.get("model_entrypoint") or ""),
+    }
+    digest = hashlib.sha256(
+        json.dumps(identity, ensure_ascii=True, sort_keys=True).encode("utf-8")
+    ).hexdigest()[:16]
+    return f"domain-{digest}"
+
+
+def _run_observability_metadata(
+    workspace: Path, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Build reproducibility metadata without exposing credentials or objects."""
+    public_payload = {
+        str(key): value
+        for key, value in payload.items()
+        if not str(key).startswith("_")
+    }
+    config_hash = hashlib.sha256(
+        json.dumps(public_payload, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()[:16]
+    git_commit = os.environ.get("GIT_COMMIT", "")
+    if not git_commit:
+        try:
+            git_commit = subprocess.run(
+                ["git", "rev-parse", "--short=12", "HEAD"],
+                cwd=workspace,
+                capture_output=True,
+                text=True,
+                timeout=2.0,
+                check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            git_commit = "unknown"
+    return {
+        "service_name": "nnagent",
+        "service_version": "4.12.0",
+        "git_commit": git_commit,
+        "config_hash": config_hash,
+        "provider": str(payload.get("provider") or "deepseek"),
+    }
 
 
 # ============================================================
@@ -538,12 +590,290 @@ async def stream_multi_agent_events(
     initial = {
         "run_id": session_id,
         "goal": goal,
+        "round_index": 1,
         "status": "running",
         "cancelled": False,
         "replan_count": 0,
         "timeline": [],
         "failures": [],
     }
+    objective_metric = str(run_metadata.get("objective_metric") or "nmse_db")
+    objective_direction = str(
+        run_metadata.get("objective_direction") or "minimize"
+    ).lower()
+    parameter_limit = int(
+        run_metadata.get("candidate_parameter_count_max") or 4000
+    )
+    summary: dict[str, Any] = {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "total_cost_usd": 0.0,
+        "candidate_count": 0,
+        "candidate_success_count": 0,
+        "contract_valid": True,
+        "best_metric": None,
+        "rounds": {},
+    }
+    seen_candidates: set[str] = set()
+
+    def add_usage(event: dict[str, Any], round_index: int) -> None:
+        round_key = str(round_index)
+        round_summary = summary["rounds"].setdefault(
+            round_key,
+            {
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "cost_usd": 0.0,
+            },
+        )
+        for item in event.get("model_usage") or []:
+            if not isinstance(item, dict):
+                continue
+            prompt = int(
+                item.get("prompt_tokens", item.get("input_tokens", 0)) or 0
+            )
+            completion = int(
+                item.get("completion_tokens", item.get("output_tokens", 0)) or 0
+            )
+            cost = float(item.get("cost_usd", 0.0) or 0.0)
+            summary["prompt_tokens"] += prompt
+            summary["completion_tokens"] += completion
+            summary["total_tokens"] += prompt + completion
+            summary["total_cost_usd"] += cost
+            round_summary["prompt_tokens"] += prompt
+            round_summary["completion_tokens"] += completion
+            round_summary["total_tokens"] += prompt + completion
+            round_summary["cost_usd"] += cost
+
+    def record_plan_gate(event: dict[str, Any]) -> None:
+        status = str(event.get("status") or "unknown").lower()
+        with telemetry.observation(
+            "guardrail.plan_gate",
+            as_type="guardrail",
+            input={
+                "input_refs": event.get("input_refs", []),
+                "round_index": event["round_index"],
+            },
+            metadata={"status": status, "round_index": event["round_index"]},
+        ) as guardrail:
+            update: dict[str, Any] = {
+                "output": {
+                    "status": status,
+                    "failure_facts": event.get("failure_facts") or {},
+                    "output_refs": event.get("output_refs", []),
+                }
+            }
+            if status in {"failed", "error", "rejected"}:
+                update.update(
+                    level="ERROR",
+                    status_message=str(
+                        dict(event.get("failure_facts") or {}).get("error")
+                        or status
+                    ),
+                )
+            guardrail.update(**update)
+
+    def record_execution(outcomes: list[Any], round_index: int) -> None:
+        for raw in outcomes:
+            if not isinstance(raw, dict):
+                continue
+            experiment_id = str(
+                raw.get("experiment_id")
+                or raw.get("source_experiment_id")
+                or f"round-{round_index}-candidate-{len(seen_candidates) + 1}"
+            )
+            if experiment_id in seen_candidates:
+                continue
+            seen_candidates.add(experiment_id)
+            status = str(raw.get("status") or "unknown").lower()
+            metrics = dict(raw.get("metrics") or {})
+            artifacts = [str(path) for path in raw.get("artifacts", [])]
+            failures = raw.get("failure_facts") or []
+            candidate = dict(raw.get("candidate") or {})
+            model_type = str(
+                raw.get("candidate_name")
+                or candidate.get("model_type")
+                or "unknown"
+            )
+            summary["candidate_count"] += 1
+            if status == "completed":
+                summary["candidate_success_count"] += 1
+            parameter_count = metrics.get("parameter_count")
+            parameter_failure = (
+                status not in {"completed", "succeeded"}
+                and "parameter" in str(failures).lower()
+            )
+            candidate_contract_valid = not (
+                isinstance(parameter_count, (int, float))
+                and int(parameter_count) > parameter_limit
+            ) and not parameter_failure
+            if not candidate_contract_valid:
+                summary["contract_valid"] = False
+            metric_value = metrics.get(objective_metric)
+            if isinstance(metric_value, (int, float)) and not isinstance(
+                metric_value, bool
+            ):
+                current = summary["best_metric"]
+                if current is None or (
+                    objective_direction == "maximize" and metric_value > current
+                ) or (
+                    objective_direction != "maximize" and metric_value < current
+                ):
+                    summary["best_metric"] = float(metric_value)
+
+            candidate_name = f"execution.candidate.{experiment_id}"
+            with telemetry.observation(
+                candidate_name,
+                as_type="tool",
+                input={
+                    "experiment_id": experiment_id,
+                    "model_type": model_type,
+                    "round_index": round_index,
+                    "candidate": candidate,
+                },
+                metadata={"round_index": round_index, "status": status},
+            ) as candidate_observation:
+                candidate_update: dict[str, Any] = {
+                    "output": {
+                        "status": status,
+                        "metrics": metrics,
+                        "artifacts": artifacts,
+                        "failure_facts": failures,
+                    }
+                }
+                if status not in {"completed", "succeeded"}:
+                    candidate_update.update(
+                        level="ERROR", status_message=str(failures or status)
+                    )
+                candidate_observation.update(**candidate_update)
+
+                with telemetry.observation(
+                    f"execution.stage.{experiment_id}.preflight",
+                    as_type="guardrail",
+                    input={"parameter_count_max": parameter_limit},
+                    metadata={"round_index": round_index},
+                ) as stage:
+                    stage.update(
+                        output={
+                            "parameter_count": parameter_count,
+                            "contract_valid": candidate_contract_valid,
+                        },
+                        **(
+                            {}
+                            if candidate_contract_valid
+                            else {
+                                "level": "ERROR",
+                                "status_message": "parameter budget exceeded",
+                            }
+                        ),
+                    )
+                if status in {"completed", "succeeded"}:
+                    with telemetry.observation(
+                        f"execution.stage.{experiment_id}.evaluation",
+                        as_type="evaluator",
+                        input={"objective_metric": objective_metric},
+                        metadata={"round_index": round_index},
+                    ) as stage:
+                        stage.update(output={"metrics": metrics})
+                    with telemetry.observation(
+                        f"execution.stage.{experiment_id}.artifact_validation",
+                        as_type="guardrail",
+                        input={"expected": "domain report artifacts"},
+                        metadata={"round_index": round_index},
+                    ) as stage:
+                        artifact_valid = bool(artifacts)
+                        stage.update(
+                            output={
+                                "artifact_count": len(artifacts),
+                                "artifacts": artifacts,
+                                "valid": artifact_valid,
+                            },
+                            **(
+                                {}
+                                if artifact_valid
+                                else {
+                                    "level": "ERROR",
+                                    "status_message": "no artifacts recorded",
+                                }
+                            ),
+                        )
+                else:
+                    with telemetry.observation(
+                        f"execution.stage.{experiment_id}.failure",
+                        as_type="span",
+                        input={"status": status},
+                        metadata={"round_index": round_index},
+                    ) as stage:
+                        stage.update(
+                            output={"failure_facts": failures},
+                            level="ERROR",
+                            status_message=str(failures or status),
+                        )
+
+    def finish_trace(run_observation: Any, terminal: dict[str, Any]) -> None:
+        status = str(terminal.get("status") or "error").lower()
+        completed = status == "completed"
+        count = int(summary["candidate_count"])
+        success_rate = (
+            float(summary["candidate_success_count"]) / count if count else 0.0
+        )
+        summary["total_cost_usd"] = round(float(summary["total_cost_usd"]), 8)
+        for values in summary["rounds"].values():
+            values["cost_usd"] = round(float(values["cost_usd"]), 8)
+        for round_index, values in summary["rounds"].items():
+            with telemetry.observation(
+                f"round.{round_index}.summary",
+                as_type="evaluator",
+                input={"round_index": int(round_index)},
+            ) as round_observation:
+                round_observation.update(output=values)
+        run_update: dict[str, Any] = {
+            "output": {**terminal, "telemetry_summary": summary},
+            "metadata": {**run_metadata, "telemetry_summary": summary},
+        }
+        if not completed:
+            run_update.update(
+                level="ERROR",
+                status_message=str(terminal.get("error") or status),
+            )
+        run_observation.update(**run_update)
+        target = run_metadata.get("objective_target")
+        best = summary["best_metric"]
+        target_hit = False
+        if isinstance(best, (int, float)) and isinstance(target, (int, float)):
+            target_hit = (
+                best >= target
+                if objective_direction == "maximize"
+                else best <= target
+            )
+        score_metadata = {
+            "domain": run_metadata.get("domain"),
+            "objective_metric": objective_metric,
+        }
+        telemetry.score_trace(
+            "run_completed", completed, data_type="BOOLEAN", metadata=score_metadata
+        )
+        telemetry.score_trace(
+            "contract_valid",
+            bool(summary["contract_valid"]),
+            data_type="BOOLEAN",
+            metadata=score_metadata,
+        )
+        telemetry.score_trace(
+            "candidate_success_rate",
+            success_rate,
+            data_type="NUMERIC",
+            metadata=score_metadata,
+        )
+        if isinstance(best, (int, float)):
+            telemetry.score_trace(
+                "best_metric", best, data_type="NUMERIC", metadata=score_metadata
+            )
+        telemetry.score_trace(
+            "target_hit", target_hit, data_type="BOOLEAN", metadata=score_metadata
+        )
 
     def produce_traced(run_observation: Any) -> None:
         last_event_at = time.perf_counter()
@@ -556,6 +886,17 @@ async def stream_multi_agent_events(
             except (NotImplementedError, ValueError):
                 snapshot = None
             if snapshot is not None and getattr(snapshot, "values", None):
+                telemetry.span_event(
+                    "checkpoint.resume",
+                    {
+                        "role": "checkpoint",
+                        "status": "resumed",
+                        "round_index": int(
+                            dict(snapshot.values).get("round_index") or 1
+                        ),
+                    },
+                    event_kind="checkpoint",
+                )
                 if not getattr(snapshot, "next", ()):
                     terminal = dict(snapshot.values).get("terminal")
                     if terminal:
@@ -577,6 +918,11 @@ async def stream_multi_agent_events(
                         if event.get("role") == "terminal":
                             continue
                         event = dict(event)
+                        event["round_index"] = int(
+                            event.get("round_index")
+                            or delta.get("round_index")
+                            or 1
+                        )
                         now = time.perf_counter()
                         event.setdefault(
                             "latency_ms", round((now - last_event_at) * 1000.0, 3)
@@ -594,9 +940,16 @@ async def stream_multi_agent_events(
                                 8,
                             ),
                         )
+                        add_usage(event, event["round_index"])
+                        if event.get("role") == "plan_gate":
+                            record_plan_gate(event)
                         if event.get("role") == "execution" and delta.get(
                             "exploration_outcomes"
                         ):
+                            record_execution(
+                                list(delta["exploration_outcomes"]),
+                                event["round_index"],
+                            )
                             event["experiments"] = [
                                 _public_experiment_summary(item)
                                 for item in delta["exploration_outcomes"]
@@ -626,14 +979,14 @@ async def stream_multi_agent_events(
                             event["final_evaluation"] = _public_experiment_summary(
                                 delta["final_evaluation"]
                             )
-                        telemetry.event(
+                        telemetry.span_event(
                             f"timeline.{event.get('role', node)}", event
                         )
                         asyncio.run_coroutine_threadsafe(
                             queue.put(("role", event)), loop
                         ).result()
                     if delta.get("terminal"):
-                        run_observation.update(output=delta["terminal"])
+                        finish_trace(run_observation, dict(delta["terminal"]))
                         asyncio.run_coroutine_threadsafe(
                             queue.put(("terminal", delta["terminal"])), loop
                         ).result()
@@ -656,7 +1009,11 @@ async def stream_multi_agent_events(
             session_id=session_id,
             input={"goal": goal, **run_metadata},
             metadata=run_metadata,
-            tags=["nnagent", "multi-agent", "real-api"],
+            tags=[
+                "nnagent",
+                "multi-agent",
+                str(run_metadata.get("provider") or "unknown-provider"),
+            ],
         ) as run_observation:
             produce_traced(run_observation)
         telemetry.flush()
@@ -1125,7 +1482,7 @@ def create_app(
     root = Path(workspace)
     root.mkdir(parents=True, exist_ok=True)
     _load_dotenv(root, override=True)
-    app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.9.0")
+    app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.12.0")
     app.state.approval_controllers = {}
     from nonlinear_agent.control_plane import RuntimeControlPlane
     from nonlinear_agent.process_registry import ProcessRegistry
@@ -1193,12 +1550,17 @@ def create_app(
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
         telemetry = get_telemetry()
+        operation_id = _domain_operation_id(candidate_root, payload)
         try:
             with telemetry.trace(
                 "domain-decomposition",
                 session_id=f"domain-{candidate_root.name}",
-                input=payload,
-                metadata={"action": "preview", "baseline": candidate_root.name},
+                input={**payload, "operation_id": operation_id},
+                metadata={
+                    "action": "preview",
+                    "baseline": candidate_root.name,
+                    "operation_id": operation_id,
+                },
                 tags=["nnagent", "domain-builder"],
             ) as root_observation:
                 try:
@@ -1226,6 +1588,7 @@ def create_app(
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
                 response = {
                     "status": "review_required",
+                    "operation_id": operation_id,
                     "contract": asdict(draft.contract),
                     "baseline_root": str(draft.baseline_root),
                     "baseline_command": draft.baseline_command,
@@ -1263,12 +1626,17 @@ def create_app(
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
         telemetry = get_telemetry()
+        operation_id = _domain_operation_id(candidate_root, payload)
         try:
             with telemetry.trace(
                 "domain-decomposition",
                 session_id=f"domain-{candidate_root.name}",
-                input=payload,
-                metadata={"action": "confirm", "baseline": candidate_root.name},
+                input={**payload, "operation_id": operation_id},
+                metadata={
+                    "action": "confirm",
+                    "baseline": candidate_root.name,
+                    "operation_id": operation_id,
+                },
                 tags=["nnagent", "domain-builder"],
             ) as root_observation:
                 try:
@@ -1304,6 +1672,7 @@ def create_app(
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
                 response = {
                     "status": "confirmed",
+                    "operation_id": operation_id,
                     "domain_id": draft.contract.domain_id,
                     "package_path": package.relative_to(workspace_root).as_posix(),
                     "package_files": sorted(path.name for path in package.iterdir()),
@@ -1338,12 +1707,17 @@ def create_app(
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
         telemetry = get_telemetry()
+        operation_id = _domain_operation_id(candidate_root, payload)
         try:
             with telemetry.trace(
                 "domain-decomposition",
                 session_id=f"domain-{candidate_root.name}",
-                input=payload,
-                metadata={"action": "verify", "baseline": candidate_root.name},
+                input={**payload, "operation_id": operation_id},
+                metadata={
+                    "action": "verify",
+                    "baseline": candidate_root.name,
+                    "operation_id": operation_id,
+                },
                 tags=["nnagent", "domain-builder", "baseline-verification"],
             ) as root_observation:
                 try:
@@ -1376,7 +1750,7 @@ def create_app(
                         verification_observation.update(output=asdict(result))
                 except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
-                response = asdict(result)
+                response = {**asdict(result), "operation_id": operation_id}
                 root_observation.update(output=response)
                 return response
         finally:
@@ -1767,11 +2141,25 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         async def multi_agent_stream():
             try:
+                try:
+                    domain_contract = _resolve_multi_agent_domain_context(
+                        payload, root
+                    ).contract
+                    objective_metric = domain_contract.objective.metric
+                    objective_direction = domain_contract.objective.direction
+                except (ValueError, OSError):
+                    objective_metric = str(
+                        payload.get("objective_metric") or "nmse_db"
+                    )
+                    objective_direction = str(
+                        payload.get("objective_direction") or "minimize"
+                    )
                 async for chunk in stream_multi_agent_events(
                     graph,
                     session_id,
                     goal,
                     run_metadata={
+                        **_run_observability_metadata(root, payload),
                         "domain": str(payload.get("domain", "nonlinear-modeling")),
                         "rounds": int(payload.get("rounds", 1)),
                         "experiments_per_round": int(
@@ -1782,6 +2170,14 @@ def create_app(
                                 "objective_target",
                                 payload.get("nmse_threshold_db", -35.0),
                             )
+                        ),
+                        "objective_metric": objective_metric,
+                        "objective_direction": objective_direction,
+                        "candidate_parameter_count_max": int(
+                            payload.get("candidate_parameter_count_max", 4000)
+                        ),
+                        "candidate_epochs_max": int(
+                            payload.get("candidate_epochs_max", 50)
                         ),
                         "approval_mode": str(payload.get("approval_mode", "auto")),
                         "execution_backend": str(
@@ -1828,30 +2224,60 @@ def create_app(
         body: Optional[Dict[str, Any]] = None,
     ):
         from fastapi import HTTPException
+        from nonlinear_agent.observability import get_telemetry
 
-        controller = app.state.approval_controllers.get(session_id)
-        if controller is None:
-            store = RuntimeControlPlane(app.state.control_plane_path)
-            decision = dict(body or {})
-            try:
-                return store.decide_approval(
-                    approval_id,
-                    approved=bool(decision.get("approved")),
-                    reason=str(decision.get("reason") or ""),
-                )
-            except KeyError as exc:
-                raise HTTPException(status_code=404, detail=str(exc)) from exc
-            finally:
-                store.close()
         decision = dict(body or {})
+        approved = bool(decision.get("approved"))
+        reason = str(decision.get("reason") or "")
+        controller = app.state.approval_controllers.get(session_id)
+        telemetry = get_telemetry()
         try:
-            return controller.decide(
-                approval_id,
-                approved=bool(decision.get("approved")),
-                reason=str(decision.get("reason") or ""),
-            )
+            with telemetry.trace(
+                "multi-agent-control",
+                session_id=session_id,
+                input={"action": "approval_decision", "approval_id": approval_id},
+                metadata={"action": "approval_decision"},
+                tags=["nnagent", "control-plane", "hitl"],
+            ) as root_observation:
+                with telemetry.observation(
+                    "hitl.decision",
+                    as_type="guardrail",
+                    input={
+                        "approval_id": approval_id,
+                        "approved": approved,
+                        "reason": reason,
+                    },
+                    metadata={"approved": approved},
+                ) as hitl_observation:
+                    if controller is None:
+                        store = RuntimeControlPlane(app.state.control_plane_path)
+                        try:
+                            result = store.decide_approval(
+                                approval_id, approved=approved, reason=reason
+                            )
+                        finally:
+                            store.close()
+                    else:
+                        result = controller.decide(
+                            approval_id, approved=approved, reason=reason
+                        )
+                    hitl_observation.update(
+                        output=result,
+                        **(
+                            {}
+                            if approved
+                            else {
+                                "level": "WARNING",
+                                "status_message": reason or "rejected by reviewer",
+                            }
+                        ),
+                    )
+                    root_observation.update(output=result)
+                    return result
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        finally:
+            telemetry.flush()
 
     # ── POST /benchmark/events — Benchmark 评估 ──────────
     @app.post("/benchmark/events")
@@ -2024,15 +2450,36 @@ def create_app(
         terminate unrelated runs. Immediate process termination requires an
         explicit session-to-process ownership registry in the control plane.
         """
-        evt = _cancel_events.get(session_id)
-        if evt is not None:
-            evt.set()
-        process_result = app.state.process_registry.cancel(session_id)
-        return {
-            "status": "cancelling",
-            "session_id": session_id,
-            "execution": process_result,
-        }
+        from nonlinear_agent.observability import get_telemetry
+
+        telemetry = get_telemetry()
+        try:
+            with telemetry.trace(
+                "multi-agent-control",
+                session_id=session_id,
+                input={"action": "cancel"},
+                metadata={"action": "cancel"},
+                tags=["nnagent", "control-plane", "cancel"],
+            ) as root_observation:
+                with telemetry.observation(
+                    "run.cancel.requested",
+                    as_type="span",
+                    input={"session_id": session_id},
+                ) as cancel_observation:
+                    evt = _cancel_events.get(session_id)
+                    if evt is not None:
+                        evt.set()
+                    process_result = app.state.process_registry.cancel(session_id)
+                    response = {
+                        "status": "cancelling",
+                        "session_id": session_id,
+                        "execution": process_result,
+                    }
+                    cancel_observation.update(output=response)
+                    root_observation.update(output=response)
+                    return response
+        finally:
+            telemetry.flush()
 
     return app
 

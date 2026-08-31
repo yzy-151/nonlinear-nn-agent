@@ -27,7 +27,13 @@ class FakeObservation:
         self.calls.append({"action": "exit", "error": str(exc) if exc else None})
 
     def update(self, **kwargs):
-        self.calls.append({"action": "update", **kwargs})
+        self.calls.append(
+            {
+                "action": "update",
+                "observation_name": self.start.get("name"),
+                **kwargs,
+            }
+        )
 
 
 class FakeClient:
@@ -40,6 +46,9 @@ class FakeClient:
 
     def flush(self):
         self.flushed = True
+
+    def score_current_trace(self, **kwargs):
+        self.calls.append({"action": "score", **kwargs})
 
 
 class TestLangfuseTelemetry(unittest.TestCase):
@@ -57,6 +66,25 @@ class TestLangfuseTelemetry(unittest.TestCase):
         self.assertEqual(result["api_key"], "[REDACTED]")
         self.assertEqual(result["nested"]["Authorization"], "[REDACTED]")
         self.assertIn("[TRUNCATED", result["nested"]["text"])
+
+    def test_usage_token_counters_are_not_mistaken_for_credentials(self):
+        from nonlinear_agent.observability import sanitize_payload
+
+        result = sanitize_payload(
+            {
+                "prompt_tokens": 120,
+                "completion_tokens": 30,
+                "total_tokens": 150,
+                "token_budget": 1000,
+                "access_token": "must-hide",
+            }
+        )
+
+        self.assertEqual(result["prompt_tokens"], 120)
+        self.assertEqual(result["completion_tokens"], 30)
+        self.assertEqual(result["total_tokens"], 150)
+        self.assertEqual(result["token_budget"], 1000)
+        self.assertEqual(result["access_token"], "[REDACTED]")
 
     def test_disabled_telemetry_is_a_noop(self):
         from nonlinear_agent.observability import LangfuseTelemetry
@@ -169,6 +197,48 @@ class TestLangfuseTelemetry(unittest.TestCase):
         updates = [item for item in client.calls if item["action"] == "update"]
         self.assertEqual(updates[-1]["output"]["plan_id"], "p1")
 
+    def test_timeline_event_uses_supported_span_and_event_metadata(self):
+        from nonlinear_agent.observability import LangfuseTelemetry
+
+        client = FakeClient()
+        telemetry = LangfuseTelemetry(
+            enabled=True,
+            client=client,
+            propagate_attributes=lambda **_: nullcontext(),
+        )
+
+        telemetry.span_event(
+            "timeline.plan_gate",
+            {"role": "plan_gate", "status": "failed", "round_index": 1},
+        )
+
+        entered = [item for item in client.calls if item["action"] == "enter"]
+        self.assertEqual(entered[-1]["as_type"], "span")
+        self.assertEqual(entered[-1]["metadata"]["event_kind"], "timeline")
+        self.assertEqual(entered[-1]["metadata"]["round_index"], 1)
+
+    def test_trace_scores_are_redacted_and_forwarded(self):
+        from nonlinear_agent.observability import LangfuseTelemetry
+
+        client = FakeClient()
+        telemetry = LangfuseTelemetry(
+            enabled=True,
+            client=client,
+            propagate_attributes=lambda **_: nullcontext(),
+        )
+
+        telemetry.score_trace(
+            "target_hit",
+            True,
+            data_type="BOOLEAN",
+            metadata={"api_key": "must-not-leak", "metric": "nmse_db"},
+        )
+
+        score = [item for item in client.calls if item["action"] == "score"][-1]
+        self.assertEqual(score["name"], "target_hit")
+        self.assertTrue(score["value"])
+        self.assertEqual(score["metadata"]["api_key"], "[REDACTED]")
+
     def test_business_exception_is_recorded_and_propagated_once(self):
         from nonlinear_agent.observability import LangfuseTelemetry
 
@@ -198,7 +268,9 @@ class TestLangfuseTelemetry(unittest.TestCase):
             propagate_attributes=lambda **_: nullcontext(),
         )
         emitted: list[tuple[str, dict]] = []
-        telemetry.event = lambda name, payload: emitted.append((name, payload))
+        telemetry.span_event = (
+            lambda name, payload, **_kwargs: emitted.append((name, payload))
+        )
 
         class Graph:
             def stream(self, *_args, **_kwargs):
@@ -231,6 +303,141 @@ class TestLangfuseTelemetry(unittest.TestCase):
         self.assertEqual(entered[0]["name"], "multi-agent-nonlinear-modeling")
         updates = [item for item in client.calls if item["action"] == "update"]
         self.assertEqual(updates[-1]["output"]["status"], "completed")
+
+    def test_stream_records_round_guardrail_execution_stages_scores_and_error(self):
+        from nonlinear_agent.observability import LangfuseTelemetry
+        from nonlinear_agent.server import stream_multi_agent_events
+
+        client = FakeClient()
+        telemetry = LangfuseTelemetry(
+            enabled=True,
+            client=client,
+            propagate_attributes=lambda **_: nullcontext(),
+        )
+
+        class Graph:
+            def stream(self, *_args, **_kwargs):
+                yield {
+                    "plan_gate": {
+                        "timeline": [
+                            {
+                                "role": "plan_gate",
+                                "status": "failed",
+                                "input_refs": ["plan:p1"],
+                                "failure_facts": {
+                                    "classification": "invalid_plan",
+                                    "error": "unknown citation",
+                                },
+                            }
+                        ]
+                    }
+                }
+                yield {
+                    "execution": {
+                        "exploration_outcomes": [
+                            {
+                                "experiment_id": "r1-candidate-1",
+                                "candidate_name": "tiny_mlp",
+                                "status": "completed",
+                                "metrics": {
+                                    "nmse_db": -40.2,
+                                    "parameter_count": 3890,
+                                },
+                                "artifacts": ["reports/r1/metrics.json"],
+                                "failure_facts": [],
+                            },
+                            {
+                                "experiment_id": "r1-candidate-2",
+                                "candidate_name": "bad_model",
+                                "status": "failed",
+                                "metrics": {},
+                                "artifacts": [],
+                                "failure_facts": ["parameter budget exceeded"],
+                            },
+                        ],
+                        "timeline": [
+                            {
+                                "role": "execution",
+                                "status": "completed",
+                                "model_usage": [
+                                    {
+                                        "prompt_tokens": 100,
+                                        "completion_tokens": 20,
+                                        "cost_usd": 0.01,
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                }
+                yield {
+                    "terminal": {
+                        "terminal": {
+                            "status": "invalid_plan",
+                            "error": "unknown citation",
+                        }
+                    }
+                }
+
+        async def collect():
+            return [
+                item
+                async for item in stream_multi_agent_events(
+                    Graph(),
+                    "trace-gap-test",
+                    "fit nonlinear system",
+                    run_metadata={
+                        "domain": "nonlinear-modeling",
+                        "rounds": 3,
+                        "objective_metric": "nmse_db",
+                        "objective_direction": "minimize",
+                        "objective_target": -41.0,
+                        "candidate_parameter_count_max": 4000,
+                    },
+                    telemetry=telemetry,
+                )
+            ]
+
+        chunks = asyncio.run(collect())
+        role_payloads = [
+            __import__("json").loads(chunk.split("data: ", 1)[1])
+            for chunk in chunks
+            if "event: multi_agent_role" in chunk
+        ]
+        self.assertTrue(role_payloads)
+        self.assertTrue(
+            all(item["payload"]["round_index"] == 1 for item in role_payloads)
+        )
+
+        entered = [item for item in client.calls if item["action"] == "enter"]
+        entered_by_name = {item["name"]: item for item in entered}
+        self.assertEqual(
+            entered_by_name["guardrail.plan_gate"]["as_type"], "guardrail"
+        )
+        self.assertIn("execution.candidate.r1-candidate-1", entered_by_name)
+        self.assertIn("execution.stage.r1-candidate-1.evaluation", entered_by_name)
+        self.assertIn("execution.stage.r1-candidate-1.artifact_validation", entered_by_name)
+        self.assertIn("execution.stage.r1-candidate-2.failure", entered_by_name)
+
+        failed_preflight = [
+            item
+            for item in client.calls
+            if item.get("observation_name")
+            == "execution.stage.r1-candidate-2.preflight"
+        ][-1]
+        self.assertFalse(failed_preflight["output"]["contract_valid"])
+
+        updates = [item for item in client.calls if item["action"] == "update"]
+        root_updates = [item for item in updates if "telemetry_summary" in item.get("metadata", {})]
+        self.assertTrue(root_updates)
+        self.assertEqual(root_updates[-1]["level"], "ERROR")
+        self.assertEqual(root_updates[-1]["metadata"]["telemetry_summary"]["total_cost_usd"], 0.01)
+
+        scores = {item["name"]: item for item in client.calls if item["action"] == "score"}
+        self.assertFalse(scores["run_completed"]["value"])
+        self.assertFalse(scores["contract_valid"]["value"])
+        self.assertAlmostEqual(scores["candidate_success_rate"]["value"], 0.5)
+        self.assertAlmostEqual(scores["best_metric"]["value"], -40.2)
 
     def test_domain_draft_endpoint_records_analysis_trace(self):
         from nonlinear_agent.observability import LangfuseTelemetry
@@ -318,6 +525,58 @@ class TestLangfuseTelemetry(unittest.TestCase):
         ]
         self.assertIn("domain.package-persistence", entered_names)
         self.assertIn("domain.baseline-verification", entered_names)
+        roots = [
+            item for item in client.calls
+            if item["action"] == "enter" and item["name"] == "domain-decomposition"
+        ]
+        operation_ids = {
+            item["input"]["operation_id"] for item in roots
+        }
+        self.assertEqual(len(operation_ids), 1)
+
+    def test_hitl_decision_and_cancel_are_control_plane_observations(self):
+        from fastapi.testclient import TestClient
+        from nonlinear_agent.observability import LangfuseTelemetry
+        from nonlinear_agent.server import create_app
+
+        client = FakeClient()
+        telemetry = LangfuseTelemetry(
+            enabled=True,
+            client=client,
+            propagate_attributes=lambda **_: nullcontext(),
+        )
+
+        class Approval:
+            mode = "review"
+
+            def decide(self, approval_id, *, approved, reason):
+                return {
+                    "approval_id": approval_id,
+                    "approved": approved,
+                    "reason": reason,
+                }
+
+        with tempfile.TemporaryDirectory() as td, mock.patch(
+            "nonlinear_agent.observability.get_telemetry", return_value=telemetry
+        ), mock.patch(
+            "nonlinear_agent.memory.langgraph_store.LangGraphMemoryBackend",
+            return_value=mock.Mock(),
+        ):
+            app = create_app(td)
+            app.state.approval_controllers["review-session"] = Approval()
+            api = TestClient(app)
+            decision = api.post(
+                "/approvals/review-session/a-1/decision",
+                json={"approved": False, "reason": "unsafe code change"},
+            )
+            cancelled = api.post("/cancel/review-session")
+
+        self.assertEqual(decision.status_code, 200)
+        self.assertEqual(cancelled.status_code, 200)
+        entered = [item for item in client.calls if item["action"] == "enter"]
+        by_name = {item["name"]: item for item in entered}
+        self.assertEqual(by_name["hitl.decision"]["as_type"], "guardrail")
+        self.assertEqual(by_name["run.cancel.requested"]["as_type"], "span")
 
 
 if __name__ == "__main__":

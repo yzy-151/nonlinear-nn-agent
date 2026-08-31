@@ -1,0 +1,92 @@
+{
+  "trace_id": "366c7d838f09e91aa8a719396291e696",
+  "session_id": "langfuse-gap-v2-acceptance-3x4",
+  "observation_count": 104,
+  "observation_types": {
+    "AGENT": 17,
+    "EVALUATOR": 14,
+    "GENERATION": 10,
+    "GUARDRAIL": 26,
+    "SPAN": 14,
+    "TOOL": 23
+  },
+  "timeline_span_count": 13,
+  "plan_gate_guardrail_count": 3,
+  "candidate_observation_count": 12,
+  "stage_observation_count": 35,
+  "round_summary_count": 3,
+  "error_observations": [
+    {
+      "name": "execution.stage.r1-candidate-4.failure",
+      "level": "ObservationLevel.ERROR",
+      "status": "[\"RuntimeError: candidate runner failed: NameError: name 'true' is not defined; RuntimeError: candidate runner failed: NameError: name 'true' is not defined; RuntimeError: candidate runner failed: TypeError: candidate descriptor must be ModelDescriptor; RuntimeError: candidate runner failed: ValueError: estimated parameter count 5858 exceeds parameter budget 4000\"]"
+    },
+    {
+      "name": "execution.stage.r1-candidate-4.preflight",
+      "level": "ObservationLevel.ERROR",
+      "status": "parameter budget exceeded"
+    },
+    {
+      "name": "execution.candidate.r1-candidate-4",
+      "level": "ObservationLevel.ERROR",
+      "status": "[\"RuntimeError: candidate runner failed: NameError: name 'true' is not defined; RuntimeError: candidate runner failed: NameError: name 'true' is not defined; RuntimeError: candidate runner failed: TypeError: candidate descriptor must be ModelDescriptor; RuntimeError: candidate runner failed: ValueError: estimated parameter count 5858 exceeds parameter budget 4000\"]"
+    },
+    {
+      "name": "execution.stage.r1-candidate-1.preflight",
+      "level": "ObservationLevel.ERROR",
+      "status": "parameter budget exceeded"
+    }
+  ],
+  "scores": {
+    "contract_valid": 0.0,
+    "target_hit": 0.0,
+    "candidate_success_rate": 0.9166666666666666,
+    "best_metric": -40.70903176072566,
+    "run_completed": 1.0
+  },
+  "root_level": "ObservationLevel.DEFAULT",
+  "trace_metadata": {
+    "service_name": "nnagent",
+    "service_version": "4.12.0",
+    "git_commit": "5fc5f901d46a",
+    "config_hash": "7b6f95c3f3920e1d",
+    "provider": "deepseek",
+    "domain": "nonlinear-modeling",
+    "rounds": 3,
+    "experiments_per_round": 4,
+    "objective_metric": "nmse_db",
+    "objective_direction": "minimize",
+    "objective_target": -41,
+    "candidate_parameter_count_max": 4000,
+    "telemetry_summary": {
+      "prompt_tokens": 47489,
+      "completion_tokens": 15142,
+      "total_tokens": 62631,
+      "total_cost_usd": 0.02947823,
+      "candidate_count": 12,
+      "candidate_success_count": 11,
+      "contract_valid": false,
+      "best_metric": -40.70903176072566,
+      "rounds": {
+        "1": {
+          "prompt_tokens": 13268,
+          "completion_tokens": 9220,
+          "total_tokens": 22488,
+          "cost_usd": 0.01372436
+        },
+        "2": {
+          "prompt_tokens": 6615,
+          "completion_tokens": 1965,
+          "total_tokens": 8580,
+          "cost_usd": 0.00394755
+        },
+        "3": {
+          "prompt_tokens": 27606,
+          "completion_tokens": 3957,
+          "total_tokens": 31563,
+          "cost_usd": 0.01180632
+        }
+      }
+    }
+  }
+}
