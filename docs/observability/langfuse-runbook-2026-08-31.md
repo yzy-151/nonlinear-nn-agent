@@ -103,9 +103,9 @@ LANGFUSE_BASE_URL=https://cloud.langfuse.com
 
 ### 6.3 Observation 索引与 Execution 详情
 
-![Observation 索引](../assets/observability/langfuse-observation-index-clean-2026-08-31.png)
+![Observation 索引](../assets/observability/langfuse-observation-index-annotated-2026-08-31.png)
 
-![ExecutionAgent 详情](../assets/observability/langfuse-execution-clean-2026-08-31.png)
+![ExecutionAgent 详情](../assets/observability/langfuse-execution-annotated-2026-08-31.png)
 
 Observation 索引可按 Name/Type/Environment 过滤 Agent、Generation、Tool 和 Span。ExecutionAgent 详情展示 round、experiment ID、候选、历史最优、metrics 与 artifacts，因此可以从“某轮性能差”一直定位到具体候选和证据文件。
 
