@@ -43,10 +43,11 @@ _cancel_events: dict[str, asyncio.Event] = {}
 # ============================================================
 # .env.local 加载
 # ============================================================
-def _load_dotenv(workspace: Path) -> None:
+def _load_dotenv(workspace: Path, *, override: bool = False) -> None:
     """把 .env.local 里的 key=value 加载到 os.environ。
 
-    只加载 os.environ 中还不存在的 key（已设置的环境变量优先级更高）。
+    默认只加载 os.environ 中还不存在的 key。服务入口可使用 override=True，
+    确保一个项目进程不会误用桌面会话中其他项目的 Langfuse 凭据。
     支持 # 注释行和空行。
 
     为什么不用 python-dotenv 库？
@@ -61,7 +62,7 @@ def _load_dotenv(workspace: Path) -> None:
             continue
         key, _, value = line.partition("=")
         key, value = key.strip(), value.strip()
-        if key and key not in os.environ:
+        if key and (override or key not in os.environ):
             os.environ[key] = value
 
 
@@ -524,8 +525,14 @@ async def stream_multi_agent_events(
     graph: Any,
     session_id: str,
     goal: str,
+    run_metadata: dict[str, Any] | None = None,
+    telemetry: Any | None = None,
 ) -> AsyncIterator[str]:
     """Stream LangGraph node updates as role-attributed SSE events."""
+    from nonlinear_agent.observability import get_telemetry
+
+    telemetry = telemetry or get_telemetry()
+    run_metadata = dict(run_metadata or {})
     queue: asyncio.Queue[tuple[str, Any] | None] = asyncio.Queue()
     loop = asyncio.get_running_loop()
     initial = {
@@ -538,7 +545,7 @@ async def stream_multi_agent_events(
         "failures": [],
     }
 
-    def produce() -> None:
+    def produce_traced(run_observation: Any) -> None:
         last_event_at = time.perf_counter()
         try:
             config = {"configurable": {"thread_id": str(session_id)}}
@@ -619,19 +626,40 @@ async def stream_multi_agent_events(
                             event["final_evaluation"] = _public_experiment_summary(
                                 delta["final_evaluation"]
                             )
+                        telemetry.event(
+                            f"timeline.{event.get('role', node)}", event
+                        )
                         asyncio.run_coroutine_threadsafe(
                             queue.put(("role", event)), loop
                         ).result()
                     if delta.get("terminal"):
+                        run_observation.update(output=delta["terminal"])
                         asyncio.run_coroutine_threadsafe(
                             queue.put(("terminal", delta["terminal"])), loop
                         ).result()
         except Exception as exc:
+            run_observation.update(
+                level="ERROR",
+                status_message=str(exc),
+                output={"status": "error", "error": str(exc)},
+            )
             asyncio.run_coroutine_threadsafe(
                 queue.put(("error", str(exc))), loop
             ).result()
         finally:
             asyncio.run_coroutine_threadsafe(queue.put(None), loop).result()
+
+    def produce() -> None:
+        trace_name = f"multi-agent-{run_metadata.get('domain', 'run')}"
+        with telemetry.trace(
+            trace_name,
+            session_id=session_id,
+            input={"goal": goal, **run_metadata},
+            metadata=run_metadata,
+            tags=["nnagent", "multi-agent", "real-api"],
+        ) as run_observation:
+            produce_traced(run_observation)
+        telemetry.flush()
 
     producer = asyncio.create_task(asyncio.to_thread(produce))
     while True:
@@ -866,8 +894,10 @@ def _build_default_multi_agent_graph(
         historical_priors=historical_priors,
         domain_context=domain_context,
     )
+    from nonlinear_agent.observability import instrument_workers
+
     graph = build_multi_agent_graph(
-        runtime.workers(),
+        instrument_workers(runtime.workers()),
         max_replans=int(payload.get("max_replans", 1)),
         model_router=router,
         cancel_check=cancel_check,
@@ -1094,6 +1124,7 @@ def create_app(
 
     root = Path(workspace)
     root.mkdir(parents=True, exist_ok=True)
+    _load_dotenv(root, override=True)
     app = FastAPI(title="Nonlinear Experiment Agent Harness", version="4.9.0")
     app.state.approval_controllers = {}
     from nonlinear_agent.control_plane import RuntimeControlPlane
@@ -1146,6 +1177,7 @@ def create_app(
         """Create a review-only draft without executing or modifying a baseline."""
         from fastapi import HTTPException
         from nonlinear_agent.domains.builder import build_domain_draft
+        from nonlinear_agent.observability import get_telemetry
 
         payload = dict(body or {})
         workspace_root = root.resolve()
@@ -1160,27 +1192,52 @@ def create_app(
                 status_code=400,
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
+        telemetry = get_telemetry()
         try:
-            draft = build_domain_draft(
-                baseline_root=candidate_root,
-                baseline_command=str(payload.get("baseline_command") or ""),
-                primary_metric=str(payload.get("primary_metric") or ""),
-                direction=str(payload.get("direction") or ""),
-                target=payload.get("target"),
-                model_entrypoint=payload.get("model_entrypoint"),
-            )
-        except (ValueError, OSError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return {
-            "status": "review_required",
-            "contract": asdict(draft.contract),
-            "baseline_root": str(draft.baseline_root),
-            "baseline_command": draft.baseline_command,
-            "model_entrypoint": draft.model_entrypoint,
-            "analysis": asdict(draft.analysis),
-            "inference_sources": dict(draft.inference_sources),
-            "warnings": list(draft.warnings),
-        }
+            with telemetry.trace(
+                "domain-decomposition",
+                session_id=f"domain-{candidate_root.name}",
+                input=payload,
+                metadata={"action": "preview", "baseline": candidate_root.name},
+                tags=["nnagent", "domain-builder"],
+            ) as root_observation:
+                try:
+                    with telemetry.observation(
+                        "domain.static-analysis",
+                        as_type="tool",
+                        input={"baseline_root": str(candidate_root), **payload},
+                    ) as analysis_observation:
+                        draft = build_domain_draft(
+                            baseline_root=candidate_root,
+                            baseline_command=str(payload.get("baseline_command") or ""),
+                            primary_metric=str(payload.get("primary_metric") or ""),
+                            direction=str(payload.get("direction") or ""),
+                            target=payload.get("target"),
+                            model_entrypoint=payload.get("model_entrypoint"),
+                        )
+                        analysis_observation.update(
+                            output={
+                                "contract": asdict(draft.contract),
+                                "analysis": asdict(draft.analysis),
+                                "warnings": list(draft.warnings),
+                            }
+                        )
+                except (ValueError, OSError) as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                response = {
+                    "status": "review_required",
+                    "contract": asdict(draft.contract),
+                    "baseline_root": str(draft.baseline_root),
+                    "baseline_command": draft.baseline_command,
+                    "model_entrypoint": draft.model_entrypoint,
+                    "analysis": asdict(draft.analysis),
+                    "inference_sources": dict(draft.inference_sources),
+                    "warnings": list(draft.warnings),
+                }
+                root_observation.update(output=response)
+                return response
+        finally:
+            telemetry.flush()
 
     @app.post("/domains/drafts/confirm")
     async def confirm_domain_draft(body: Optional[Dict[str, Any]] = None):
@@ -1190,6 +1247,7 @@ def create_app(
             build_domain_draft,
             persist_domain_draft,
         )
+        from nonlinear_agent.observability import get_telemetry
 
         payload = dict(body or {})
         workspace_root = root.resolve()
@@ -1204,29 +1262,57 @@ def create_app(
                 status_code=400,
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
+        telemetry = get_telemetry()
         try:
-            draft = build_domain_draft(
-                baseline_root=candidate_root,
-                baseline_command=str(payload.get("baseline_command") or ""),
-                primary_metric=str(payload.get("primary_metric") or ""),
-                direction=str(payload.get("direction") or ""),
-                target=payload.get("target"),
-                model_entrypoint=payload.get("model_entrypoint"),
-            )
-            package = persist_domain_draft(
-                draft,
-                generated_root=workspace_root / "generated-domains",
-                confirmed_by=str(payload.get("confirmed_by") or ""),
-            )
-        except (ValueError, OSError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return {
-            "status": "confirmed",
-            "domain_id": draft.contract.domain_id,
-            "package_path": package.relative_to(workspace_root).as_posix(),
-            "package_files": sorted(path.name for path in package.iterdir()),
-            "contract": asdict(draft.contract),
-        }
+            with telemetry.trace(
+                "domain-decomposition",
+                session_id=f"domain-{candidate_root.name}",
+                input=payload,
+                metadata={"action": "confirm", "baseline": candidate_root.name},
+                tags=["nnagent", "domain-builder"],
+            ) as root_observation:
+                try:
+                    with telemetry.observation(
+                        "domain.static-analysis", as_type="tool", input=payload
+                    ) as analysis_observation:
+                        draft = build_domain_draft(
+                            baseline_root=candidate_root,
+                            baseline_command=str(payload.get("baseline_command") or ""),
+                            primary_metric=str(payload.get("primary_metric") or ""),
+                            direction=str(payload.get("direction") or ""),
+                            target=payload.get("target"),
+                            model_entrypoint=payload.get("model_entrypoint"),
+                        )
+                        analysis_observation.update(output=asdict(draft.analysis))
+                    with telemetry.observation(
+                        "domain.package-persistence",
+                        as_type="tool",
+                        input={"contract": asdict(draft.contract)},
+                    ) as package_observation:
+                        package = persist_domain_draft(
+                            draft,
+                            generated_root=workspace_root / "generated-domains",
+                            confirmed_by=str(payload.get("confirmed_by") or ""),
+                        )
+                        package_observation.update(
+                            output={
+                                "package_path": str(package),
+                                "files": sorted(path.name for path in package.iterdir()),
+                            }
+                        )
+                except (ValueError, OSError) as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                response = {
+                    "status": "confirmed",
+                    "domain_id": draft.contract.domain_id,
+                    "package_path": package.relative_to(workspace_root).as_posix(),
+                    "package_files": sorted(path.name for path in package.iterdir()),
+                    "contract": asdict(draft.contract),
+                }
+                root_observation.update(output=response)
+                return response
+        finally:
+            telemetry.flush()
 
     @app.post("/domains/drafts/verify")
     async def verify_domain_draft(body: Optional[Dict[str, Any]] = None):
@@ -1236,6 +1322,7 @@ def create_app(
             build_domain_draft,
             verify_domain_baseline,
         )
+        from nonlinear_agent.observability import get_telemetry
 
         payload = dict(body or {})
         workspace_root = root.resolve()
@@ -1250,23 +1337,50 @@ def create_app(
                 status_code=400,
                 detail="baseline_root must remain inside the configured workspace",
             ) from exc
+        telemetry = get_telemetry()
         try:
-            draft = build_domain_draft(
-                baseline_root=candidate_root,
-                baseline_command=str(payload.get("baseline_command") or ""),
-                primary_metric=str(payload.get("primary_metric") or ""),
-                direction=str(payload.get("direction") or ""),
-                target=payload.get("target"),
-                model_entrypoint=payload.get("model_entrypoint"),
-            )
-            result = verify_domain_baseline(
-                draft,
-                run_id=str(payload.get("run_id") or "domain-baseline-verification"),
-                timeout_seconds=float(payload.get("timeout_seconds") or 120.0),
-            )
-        except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return asdict(result)
+            with telemetry.trace(
+                "domain-decomposition",
+                session_id=f"domain-{candidate_root.name}",
+                input=payload,
+                metadata={"action": "verify", "baseline": candidate_root.name},
+                tags=["nnagent", "domain-builder", "baseline-verification"],
+            ) as root_observation:
+                try:
+                    draft = build_domain_draft(
+                        baseline_root=candidate_root,
+                        baseline_command=str(payload.get("baseline_command") or ""),
+                        primary_metric=str(payload.get("primary_metric") or ""),
+                        direction=str(payload.get("direction") or ""),
+                        target=payload.get("target"),
+                        model_entrypoint=payload.get("model_entrypoint"),
+                    )
+                    with telemetry.observation(
+                        "domain.baseline-verification",
+                        as_type="tool",
+                        input={
+                            "command": draft.baseline_command,
+                            "contract": asdict(draft.contract),
+                        },
+                    ) as verification_observation:
+                        result = verify_domain_baseline(
+                            draft,
+                            run_id=str(
+                                payload.get("run_id")
+                                or "domain-baseline-verification"
+                            ),
+                            timeout_seconds=float(
+                                payload.get("timeout_seconds") or 120.0
+                            ),
+                        )
+                        verification_observation.update(output=asdict(result))
+                except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                response = asdict(result)
+                root_observation.update(output=response)
+                return response
+        finally:
+            telemetry.flush()
 
     @app.get("/memory")
     async def memory_inspector():
@@ -1654,7 +1768,26 @@ def create_app(
         async def multi_agent_stream():
             try:
                 async for chunk in stream_multi_agent_events(
-                    graph, session_id, goal
+                    graph,
+                    session_id,
+                    goal,
+                    run_metadata={
+                        "domain": str(payload.get("domain", "nonlinear-modeling")),
+                        "rounds": int(payload.get("rounds", 1)),
+                        "experiments_per_round": int(
+                            payload.get("experiments_per_round", 1)
+                        ),
+                        "objective_target": float(
+                            payload.get(
+                                "objective_target",
+                                payload.get("nmse_threshold_db", -35.0),
+                            )
+                        ),
+                        "approval_mode": str(payload.get("approval_mode", "auto")),
+                        "execution_backend": str(
+                            payload.get("execution_backend", "local")
+                        ),
+                    },
                 ):
                     yield chunk
             finally:

@@ -1,0 +1,221 @@
+{
+  "run_id": "langfuse-domain-20260831",
+  "preview": {
+    "status": "review_required",
+    "contract": {
+      "domain_id": "compact-nonlinear-baseline",
+      "display_name": "Compact Nonlinear Baseline",
+      "version": "draft-1",
+      "objective": {
+        "metric": "nmse_db",
+        "direction": "minimize",
+        "target": -40.0,
+        "unit": ""
+      },
+      "capabilities": {
+        "controlled_search": true,
+        "model_plugin": false,
+        "custom_loss": false,
+        "custom_trainer": false,
+        "research_sandbox": false
+      },
+      "required_artifacts": [
+        {
+          "name": "metrics",
+          "path": "outputs/metrics.json",
+          "kind": "json",
+          "required": true
+        },
+        {
+          "name": "report",
+          "path": "outputs/report.md",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "observations": [
+        {
+          "name": "nmse_db",
+          "kind": "scalar",
+          "unit": "",
+          "required": true
+        }
+      ]
+    },
+    "baseline_root": "D:\\FILEEEEEEEEEEE\\projects\\nonlinear-nn-agent\\examples\\domain_onboarding\\compact-nonlinear-baseline",
+    "baseline_command": "D:\\SOFTWARE\\spyder\\envs\\storm\\python.exe train.py --width 8 --activation tanh --learning-rate 0.01 --metrics-out outputs/metrics.json --report-out outputs/report.md",
+    "model_entrypoint": null,
+    "analysis": {
+      "entry_script": "train.py",
+      "source_files": [
+        {
+          "path": "train.py",
+          "sha256": "362ebf9f3a65a520816b55dfe7d2db564b75f4935474cef4b1840c39f19f86e2"
+        }
+      ],
+      "config_fields": [
+        {
+          "name": "width",
+          "option": "--width",
+          "value_type": "int",
+          "default": 8,
+          "choices": [
+            4,
+            8,
+            16
+          ],
+          "command_value": 8,
+          "source": "train.py:11"
+        },
+        {
+          "name": "activation",
+          "option": "--activation",
+          "value_type": "str",
+          "default": "tanh",
+          "choices": [
+            "relu",
+            "tanh",
+            "spline"
+          ],
+          "command_value": "tanh",
+          "source": "train.py:12"
+        },
+        {
+          "name": "learning_rate",
+          "option": "--learning-rate",
+          "value_type": "float",
+          "default": 0.01,
+          "choices": [
+            0.001,
+            0.01
+          ],
+          "command_value": 0.01,
+          "source": "train.py:13"
+        },
+        {
+          "name": "metrics_out",
+          "option": "--metrics-out",
+          "value_type": "str",
+          "default": "outputs/metrics.json",
+          "choices": [],
+          "command_value": "outputs/metrics.json",
+          "source": "train.py:14"
+        },
+        {
+          "name": "report_out",
+          "option": "--report-out",
+          "value_type": "str",
+          "default": "outputs/report.md",
+          "choices": [],
+          "command_value": "outputs/report.md",
+          "source": "train.py:15"
+        }
+      ],
+      "metric_artifact": "outputs/metrics.json",
+      "artifacts": [
+        {
+          "name": "metrics",
+          "path": "outputs/metrics.json",
+          "kind": "json",
+          "required": true,
+          "source": "train.py:25"
+        },
+        {
+          "name": "report",
+          "path": "outputs/report.md",
+          "kind": "text",
+          "required": true,
+          "source": "train.py:39"
+        }
+      ],
+      "warnings": []
+    },
+    "inference_sources": {
+      "baseline_root": "User supplied path; existence and directory type checked statically.",
+      "baseline_command": "User supplied command; parsed statically only and never executed.",
+      "domain_id": "Derived from the baseline root directory name.",
+      "display_name": "Derived from the generated domain id.",
+      "objective.metric": "User supplied metric; statically linked to outputs/metrics.json.",
+      "objective.direction": "User supplied optimization direction.",
+      "objective.target": "User supplied target.",
+      "capabilities": "Conservative default: controlled search only.",
+      "observations": "Primary metric recorded as a required observation from user input.",
+      "config_schema": "Derived from argparse.add_argument calls in the entry script.",
+      "artifacts": "Derived from static output-write calls; existence is still unverified."
+    },
+    "warnings": [
+      "Baseline command was not executed; output metrics, artifacts, and data shapes are unverified.",
+      "The primary metric and optimization direction are user assertions and require reviewer confirmation.",
+      "This preview is not active until a reviewer confirms its immutable metadata package.",
+      "No model entrypoint was supplied; model-plugin generation remains disabled."
+    ]
+  },
+  "confirm": {
+    "status": "confirmed",
+    "domain_id": "compact-nonlinear-baseline",
+    "package_path": "generated-domains/compact-nonlinear-baseline/040f5acd52c6",
+    "package_files": [
+      "README.md",
+      "artifact_contract.json",
+      "baseline_manifest.json",
+      "config_schema.json",
+      "domain.json",
+      "tool_contract.json"
+    ],
+    "contract": {
+      "domain_id": "compact-nonlinear-baseline",
+      "display_name": "Compact Nonlinear Baseline",
+      "version": "draft-1",
+      "objective": {
+        "metric": "nmse_db",
+        "direction": "minimize",
+        "target": -40.0,
+        "unit": ""
+      },
+      "capabilities": {
+        "controlled_search": true,
+        "model_plugin": false,
+        "custom_loss": false,
+        "custom_trainer": false,
+        "research_sandbox": false
+      },
+      "required_artifacts": [
+        {
+          "name": "metrics",
+          "path": "outputs/metrics.json",
+          "kind": "json",
+          "required": true
+        },
+        {
+          "name": "report",
+          "path": "outputs/report.md",
+          "kind": "text",
+          "required": true
+        }
+      ],
+      "observations": [
+        {
+          "name": "nmse_db",
+          "kind": "scalar",
+          "unit": "",
+          "required": true
+        }
+      ]
+    }
+  },
+  "verify": {
+    "status": "completed",
+    "backend": "trusted_local",
+    "security_boundary": false,
+    "metrics": {
+      "nmse_db": -40.3
+    },
+    "artifacts": [
+      "outputs/metrics.json",
+      "outputs/report.md"
+    ],
+    "stdout": "{\"nmse_db\": -40.3, \"metrics\": \"outputs\\\\metrics.json\"}\n",
+    "stderr": "",
+    "elapsed_seconds": 0.2404157999844756
+  }
+}

@@ -2,7 +2,7 @@
 
 面向真实机器学习实验的 Domain-driven Agent Harness。系统允许 LLM 设计实验与生成模型候选，同时由确定性运行时负责契约校验、容器化执行、指标复核、失败恢复、人工审核和证据报告。
 
-当前版本：`v4.10.0`。
+当前版本：`v4.11.0`。
 
 ![Domain 驱动的 Multi-Agent 工作台](docs/assets/ui/v4.9.2-domain-multiagent-ready.png)
 
@@ -42,7 +42,7 @@
 | Knowledge / Memory | 白名单知识检索、typed episodic memory、历史最优和失败事实带 provenance 注入 | 未进入 citation allowlist 的引用由 PlanGate 拒绝 |
 | Durable HITL | SQLite approval、LangGraph checkpoint、稳定 `session_id/thread_id`、恢复与唯一终态 | 审核 payload 脱敏、限长，审批状态原子转换 |
 | Execution Sandbox | Docker 禁网、只读 root、非 root、cap-drop、CPU/内存/PID/tmpfs/timeout 限制 | `trusted_local` 仅用于可信代码，明确不是安全边界 |
-| 可观测性 | REST + SSE、节点图、Timeline、Raw Events、Inspector、latency/token/cost/artifact | UI 状态由真实事件投影并按工作流持久化 |
+| 可观测性 | 本地 JSONL Trace + REST/SSE + 可选 Langfuse；记录 Agent/LLM/Tool 父子关系、latency/token/cost/error/artifact | Langfuse 导出失败不改变业务语义；密钥递归脱敏，原始数据集不上传 |
 | Domain-aware Report | 动态 metric/direction/unit 选优、搜索与终评分离、三类通用科研图、Domain 图片扩展与 EvidenceBundle 写作 | 程序计算最优和差值；WritingAgent 只解释带引用的事实 |
 | 可复现评测 | Agent behavior、搜索策略、运行时压力三层协议；bootstrap 95% CI 与 paired delta | Scripted、真实 LLM、模型训练指标分开报告 |
 
@@ -64,6 +64,25 @@ python scripts/run_tests.py full
 ```
 
 打开 `http://127.0.0.1:8000/?view=domainbuilder` 可进入 Domain Builder。[完整前端操作指导书](docs/guides/domain-builder-multi-agent.md)覆盖从 Baseline 分解到真实 Multi-Agent 结果的点击路径。真实模型调用从 `.env.local` 或环境变量读取 `DEEPSEEK_API_KEY`；密钥不得写入命令、配置、trace 或 Git。
+
+### Langfuse 全链路观测
+
+Langfuse 是可选的远程分析面，本地 JSONL trace、LangGraph checkpoint 和实验 artifact 仍是可复现与审计的事实源。在本地 `.env.local` 中配置：
+
+```dotenv
+NNAGENT_LANGFUSE_ENABLED=1
+LANGFUSE_SECRET_KEY=<local-secret>
+LANGFUSE_PUBLIC_KEY=<project-public-key>
+LANGFUSE_BASE_URL=https://cloud.langfuse.com
+```
+
+Domain Builder 记录静态分析、包持久化和 baseline 验证；Multi-Agent 按同一 Session 串联 Plan、Coding、Execution、Writing 及其 LLM generation。适配层递归脱敏 secret/token/password 类字段，不发送原始训练数据；上传内容包含 prompt、模型输出、候选配置/代码、实验指标、错误和 artifact 路径。
+
+![Langfuse Trace 总览](docs/assets/observability/langfuse-trace-overview-annotated-2026-08-31.png)
+
+![CodingAgent 失败定位](docs/assets/observability/langfuse-coding-agent-annotated-2026-08-31.png)
+
+[真实运行、截图解读与问题定位手册](docs/observability/langfuse-runbook-2026-08-31.md)
 
 ## Baseline 自动接入
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
@@ -18,6 +19,38 @@ from nonlinear_agent.llm import (
 
 
 class TestCompatibleClientRetry(unittest.TestCase):
+    def test_complete_records_langfuse_generation_with_usage(self):
+        client = OpenAICompatibleClient(
+            api_key="k", base_url="https://example.com", model="deepseek-test"
+        )
+        recorded: list[dict] = []
+
+        class Observation:
+            def update(self, **kwargs):
+                recorded.append({"action": "update", **kwargs})
+
+        class Telemetry:
+            @contextmanager
+            def observation(self, name, **kwargs):
+                recorded.append({"action": "enter", "name": name, **kwargs})
+                yield Observation()
+
+        response = {
+            "choices": [{"message": {"content": '{"ok": true}'}}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 4},
+        }
+        with mock.patch.object(client, "_request_once", return_value=response), mock.patch(
+            "nonlinear_agent.observability.get_telemetry", return_value=Telemetry()
+        ):
+            result = client.complete("design one experiment")
+
+        self.assertEqual(result, '{"ok": true}')
+        self.assertEqual(recorded[0]["name"], "llm.deepseek-test")
+        self.assertEqual(recorded[0]["as_type"], "generation")
+        self.assertEqual(recorded[0]["model"], "deepseek-test")
+        self.assertEqual(recorded[-1]["usage_details"]["input"], 11)
+        self.assertEqual(recorded[-1]["usage_details"]["output"], 4)
+
     def test_v4_json_request_disables_thinking_for_final_structured_content(self):
         client = OpenAICompatibleClient(
             api_key="k",

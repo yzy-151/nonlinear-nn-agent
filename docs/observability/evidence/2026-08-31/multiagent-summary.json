@@ -1,0 +1,660 @@
+{
+  "run_id": "langfuse-multiagent-3x4-20260831",
+  "event_count": 15,
+  "events": [
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "idea_plan",
+      "round": null,
+      "next_node": null,
+      "cost_usd": 0.0059502,
+      "model_usage": [
+        {
+          "role": "idea_plan",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 4448,
+          "completion_tokens": 1595,
+          "cost_usd": 0.00295546,
+          "latency_ms": 9716.782200004673,
+          "timestamp": 1788143276.4323034
+        },
+        {
+          "role": "idea_plan",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 4512,
+          "completion_tokens": 1615,
+          "cost_usd": 0.00299474,
+          "latency_ms": 10096.6762000171,
+          "timestamp": 1788143302.8962076
+        }
+      ],
+      "failure_facts": {},
+      "output_refs": [
+        "plan:round1-4cand-compact"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "plan_gate",
+      "round": null,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": []
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "coding",
+      "round": null,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": [
+        "code:r1-candidate-1",
+        "code:r1-candidate-2",
+        "code:r1-candidate-3",
+        "code:r1-candidate-4"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "execution",
+      "round": null,
+      "next_node": "idea_plan",
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {
+        "failed_count": 0
+      },
+      "output_refs": [
+        "fact:round-1:r1-candidate-1:completed",
+        "fact:round-1:r1-candidate-2:completed",
+        "fact:round-1:r1-candidate-3:completed",
+        "fact:round-1:r1-candidate-4:completed",
+        "fact:round-1:best:r1-candidate-1"
+      ],
+      "experiments": [
+        {
+          "experiment_id": "r1-candidate-1",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16369,
+            "train_samples": 16368,
+            "evaluation_samples": 16369,
+            "epochs": 1500,
+            "final_train_loss": 2.0754536817655483e-06,
+            "nmse_db": -40.70903176072566,
+            "parameter_count": 7922,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.825819263914717,
+            "nmse_improvement_db": 18.88321249681094
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-1.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r1-candidate-2",
+          "evaluation_kind": "search",
+          "model_type": "complex_lstsq",
+          "status": "completed",
+          "metrics": {
+            "samples": 16164,
+            "train_samples": 16164,
+            "evaluation_samples": 16164,
+            "epochs": 0,
+            "final_train_loss": 8.33069929737704e-06,
+            "nmse_db": -37.487455907106686,
+            "parameter_count": 3980,
+            "mp_order_count": 9,
+            "rank": 1990,
+            "baseline_nmse_db": -21.826019641070555,
+            "nmse_improvement_db": 15.66143626603613
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-2/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-2.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-2/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-2/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-2/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-2/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r1-candidate-3",
+          "evaluation_kind": "search",
+          "model_type": "spline_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16336,
+            "train_samples": 16335,
+            "evaluation_samples": 16336,
+            "epochs": 50,
+            "final_train_loss": 0.00010986291637286339,
+            "nmse_db": -23.383578188597834,
+            "parameter_count": 3746,
+            "mp_order_count": 1,
+            "baseline_nmse_db": -21.82674051196949,
+            "nmse_improvement_db": 1.5568376766283443
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-3/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-3.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-3/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-3/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-3/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-3/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r1-candidate-4",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16360,
+            "train_samples": 16359,
+            "evaluation_samples": 16360,
+            "epochs": 50,
+            "final_train_loss": 0.00010999590205056407,
+            "nmse_db": -23.375083241212362,
+            "parameter_count": 3859,
+            "mp_order_count": 4,
+            "baseline_nmse_db": -21.82522834423352,
+            "nmse_improvement_db": 1.549854896978843
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-4/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-4.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-4/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-4/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-4/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r1-candidate-4/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        }
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "idea_plan",
+      "round": 2,
+      "next_node": null,
+      "cost_usd": 0.00423031,
+      "model_usage": [
+        {
+          "role": "idea_plan",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 7153,
+          "completion_tokens": 2090,
+          "cost_usd": 0.00423031,
+          "latency_ms": 13892.661299993051,
+          "timestamp": 1788143457.0318382
+        }
+      ],
+      "failure_facts": {},
+      "output_refs": [
+        "plan:round2-tiny-mlp-variants"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "plan_gate",
+      "round": 2,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": []
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "coding",
+      "round": 2,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": [
+        "code:r2-candidate-1",
+        "code:r2-candidate-2",
+        "code:r2-candidate-3",
+        "code:r2-candidate-4"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "execution",
+      "round": 2,
+      "next_node": "idea_plan",
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {
+        "failed_count": 0
+      },
+      "output_refs": [
+        "fact:round-2:r2-candidate-1:completed",
+        "fact:round-2:r2-candidate-2:completed",
+        "fact:round-2:r2-candidate-3:completed",
+        "fact:round-2:r2-candidate-4:completed",
+        "fact:round-2:best:r2-candidate-1"
+      ],
+      "experiments": [
+        {
+          "experiment_id": "r2-candidate-1",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 3.344514194056801e-05,
+            "nmse_db": -28.525553012788563,
+            "parameter_count": 3872,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 6.700807987719859
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-1/evidence/langfuse-multiagent-3x4-20260831-r2-candidate-1.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-1/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-1/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-1/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-1/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r2-candidate-2",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 5.011361648303253e-05,
+            "nmse_db": -26.70871124965767,
+            "parameter_count": 3872,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 4.883966224588967
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-2/evidence/langfuse-multiagent-3x4-20260831-r2-candidate-2.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-2/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-2/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-2/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-2/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r2-candidate-3",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16360,
+            "train_samples": 16359,
+            "evaluation_samples": 16360,
+            "epochs": 50,
+            "final_train_loss": 5.7479949566664085e-05,
+            "nmse_db": -26.190874046704415,
+            "parameter_count": 3980,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.82522834423352,
+            "nmse_improvement_db": 4.365645702470896
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-3/evidence/langfuse-multiagent-3x4-20260831-r2-candidate-3.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-3/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-3/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-3/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-3/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r2-candidate-4",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 5.40896186685974e-05,
+            "nmse_db": -26.399026683591575,
+            "parameter_count": 3935,
+            "mp_order_count": 4,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 4.574281658522871
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-4/evidence/langfuse-multiagent-3x4-20260831-r2-candidate-4.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-4/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-4/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-4/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r2-candidate-4/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        }
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "idea_plan",
+      "round": 3,
+      "next_node": null,
+      "cost_usd": 0.00458232,
+      "model_usage": [
+        {
+          "role": "idea_plan",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 8856,
+          "completion_tokens": 1992,
+          "cost_usd": 0.004582320000000001,
+          "latency_ms": 11752.284799993504,
+          "timestamp": 1788143524.16723
+        }
+      ],
+      "failure_facts": {},
+      "output_refs": [
+        "plan:round3-tiny-mlp-variants"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "plan_gate",
+      "round": 3,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": []
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "coding",
+      "round": 3,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": [
+        "code:r3-candidate-1",
+        "code:r3-candidate-2",
+        "code:r3-candidate-3",
+        "code:r3-candidate-4"
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "execution",
+      "round": 3,
+      "next_node": "final_evaluation",
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {
+        "failed_count": 0
+      },
+      "output_refs": [
+        "fact:round-3:r3-candidate-1:completed",
+        "fact:round-3:r3-candidate-2:completed",
+        "fact:round-3:r3-candidate-3:completed",
+        "fact:round-3:r3-candidate-4:completed",
+        "fact:round-3:best:r3-candidate-1"
+      ],
+      "experiments": [
+        {
+          "experiment_id": "r3-candidate-1",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 3.344514194056801e-05,
+            "nmse_db": -28.525553012788563,
+            "parameter_count": 3872,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 6.700807987719859
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-1/evidence/langfuse-multiagent-3x4-20260831-r3-candidate-1.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-1/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-1/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-1/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-1/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r3-candidate-2",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 5.6595425637735455e-05,
+            "nmse_db": -26.23457235195499,
+            "parameter_count": 3872,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 4.409827326886287
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-2/evidence/langfuse-multiagent-3x4-20260831-r3-candidate-2.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-2/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-2/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-2/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-2/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r3-candidate-3",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16360,
+            "train_samples": 16359,
+            "evaluation_samples": 16360,
+            "epochs": 50,
+            "final_train_loss": 4.967229495094884e-05,
+            "nmse_db": -26.80226288902376,
+            "parameter_count": 3980,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.82522834423352,
+            "nmse_improvement_db": 4.977034544790239
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-3/evidence/langfuse-multiagent-3x4-20260831-r3-candidate-3.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-3/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-3/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-3/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-3/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        },
+        {
+          "experiment_id": "r3-candidate-4",
+          "evaluation_kind": "search",
+          "model_type": "tiny_mlp",
+          "status": "completed",
+          "metrics": {
+            "samples": 16364,
+            "train_samples": 16363,
+            "evaluation_samples": 16364,
+            "epochs": 50,
+            "final_train_loss": 4.874858908161479e-05,
+            "nmse_db": -26.873125083356793,
+            "parameter_count": 3872,
+            "mp_order_count": 3,
+            "baseline_nmse_db": -21.824745025068705,
+            "nmse_improvement_db": 5.048380058288089
+          },
+          "artifacts": [
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-4/evidence/langfuse-multiagent-3x4-20260831-r3-candidate-4.yaml",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-4/evidence/metrics.json",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-4/evidence/psd.png",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-4/evidence/summary.md",
+            "reports/langfuse-multiagent-3x4-20260831-r3-candidate-4/evidence/resolved_config.yaml"
+          ],
+          "failure_count": 0
+        }
+      ]
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "final_evaluation",
+      "round": 3,
+      "next_node": null,
+      "cost_usd": 0,
+      "model_usage": [],
+      "failure_facts": {},
+      "output_refs": [
+        "artifact:reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-1-final.yaml",
+        "artifact:reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/metrics.json",
+        "artifact:reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/psd.png",
+        "artifact:reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/summary.md",
+        "artifact:reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/resolved_config.yaml"
+      ],
+      "final_evaluation": {
+        "experiment_id": "r1-candidate-1",
+        "evaluation_kind": "final",
+        "model_type": "tiny_mlp",
+        "status": "completed",
+        "metrics": {
+          "samples": 16369,
+          "train_samples": 16368,
+          "evaluation_samples": 16369,
+          "epochs": 1500,
+          "final_train_loss": 2.0754536817655483e-06,
+          "nmse_db": -40.70903176072566,
+          "parameter_count": 7922,
+          "mp_order_count": 3,
+          "baseline_nmse_db": -21.825819263914717,
+          "nmse_improvement_db": 18.88321249681094
+        },
+        "artifacts": [
+          "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/langfuse-multiagent-3x4-20260831-r1-candidate-1-final.yaml",
+          "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/metrics.json",
+          "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/psd.png",
+          "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/summary.md",
+          "reports/langfuse-multiagent-3x4-20260831-r1-candidate-1-final/evidence/resolved_config.yaml"
+        ],
+        "failure_count": 0
+      }
+    },
+    {
+      "event_type": "multi_agent_role",
+      "status": "completed",
+      "role": "writing",
+      "round": 3,
+      "next_node": null,
+      "cost_usd": 0.0082667,
+      "model_usage": [
+        {
+          "role": "writing",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 9149,
+          "completion_tokens": 1327,
+          "cost_usd": 0.00392993,
+          "latency_ms": 10377.043899992714,
+          "timestamp": 1788143649.8201425
+        },
+        {
+          "role": "writing",
+          "provider": "deepseek",
+          "model": "deepseek-v4-flash",
+          "prompt_tokens": 10611,
+          "completion_tokens": 1338,
+          "cost_usd": 0.00433677,
+          "latency_ms": 7338.129300012952,
+          "timestamp": 1788143657.15142
+        }
+      ],
+      "failure_facts": {},
+      "output_refs": [
+        "report:reports/langfuse-multiagent-3x4-20260831/task-report/task-report-langfuse-multiagent-3x4-20260831.html",
+        "report:reports/langfuse-multiagent-3x4-20260831/task-report/task-report-langfuse-multiagent-3x4-20260831.pdf"
+      ]
+    },
+    {
+      "event_type": "multi_agent_terminal",
+      "status": "completed",
+      "role": null,
+      "round": null,
+      "next_node": null,
+      "cost_usd": null,
+      "model_usage": null,
+      "failure_facts": null,
+      "output_refs": null
+    }
+  ],
+  "terminal": {
+    "session_id": "langfuse-multiagent-3x4-20260831",
+    "event_type": "multi_agent_terminal",
+    "step": null,
+    "tool": null,
+    "status": "completed",
+    "timestamp": 1788143665.6682959,
+    "latency_ms": null,
+    "payload": {
+      "run_id": "langfuse-multiagent-3x4-20260831",
+      "status": "completed",
+      "error": "",
+      "html_path": "reports/langfuse-multiagent-3x4-20260831/task-report/task-report-langfuse-multiagent-3x4-20260831.html",
+      "pdf_path": "reports/langfuse-multiagent-3x4-20260831/task-report/task-report-langfuse-multiagent-3x4-20260831.pdf"
+    },
+    "error": null,
+    "error_type": null,
+    "trace_id": null,
+    "span_id": null,
+    "parent_span_id": null,
+    "attempt": null,
+    "model": null,
+    "config_hash": null,
+    "token_count": null,
+    "cost_usd": null
+  }
+}

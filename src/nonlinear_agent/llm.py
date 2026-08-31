@@ -207,21 +207,48 @@ class OpenAICompatibleClient:
         - stream=True 时逐 token 累积并通过 on_token 回调。
         - response_format: {"type": "json_object"} 保证 JSON 输出。
         """
+        from nonlinear_agent.observability import get_telemetry
+
         payload = self._build_payload(prompt, stream=stream)
-        last_error: Exception | None = None
-        for attempt in range(self.max_retries + 1):
-            try:
-                if stream:
-                    return self._complete_stream(payload, on_token)
-                return self._complete_once(payload)
-            except _RetryableRequestError as exc:
-                last_error = exc
-                if attempt == self.max_retries:
-                    break
-                time.sleep(self.retry_backoff * (2 ** attempt))
-        raise RuntimeError(
-            f"LLM request failed after {self.max_retries + 1} attempts: {last_error}"
-        ) from last_error
+        prompt_before = self.total_prompt_tokens
+        completion_before = self.total_completion_tokens
+        with get_telemetry().observation(
+            f"llm.{self.model}",
+            as_type="generation",
+            model=self.model,
+            input=payload.get("messages", []),
+            metadata={
+                "base_url": self.base_url,
+                "stream": stream,
+                "max_retries": self.max_retries,
+                "json_mode": self.json_mode,
+            },
+        ) as generation:
+            last_error: Exception | None = None
+            for attempt in range(self.max_retries + 1):
+                try:
+                    content = (
+                        self._complete_stream(payload, on_token)
+                        if stream
+                        else self._complete_once(payload)
+                    )
+                    generation.update(
+                        output=content,
+                        usage_details={
+                            "input": self.total_prompt_tokens - prompt_before,
+                            "output": self.total_completion_tokens - completion_before,
+                        },
+                        metadata={"attempt_count": attempt + 1},
+                    )
+                    return content
+                except _RetryableRequestError as exc:
+                    last_error = exc
+                    if attempt == self.max_retries:
+                        break
+                    time.sleep(self.retry_backoff * (2 ** attempt))
+            raise RuntimeError(
+                f"LLM request failed after {self.max_retries + 1} attempts: {last_error}"
+            ) from last_error
 
     def _build_payload(self, prompt: str, stream: bool) -> dict[str, Any]:
         payload = {
@@ -452,6 +479,7 @@ class OpenAISDKClient:
         self, prompt: str, stream: bool = False, on_token: Any = None
     ) -> str:
         from openai import OpenAI
+        from nonlinear_agent.observability import get_telemetry
 
         if self._client is None:
             self._client = OpenAI(
@@ -475,25 +503,40 @@ class OpenAISDKClient:
         }
         if self.model.startswith("deepseek-v4-"):
             request["extra_body"] = {"thinking": {"type": "disabled"}}
-        response = self._client.chat.completions.create(**request)
+        prompt_before = self.total_prompt_tokens
+        completion_before = self.total_completion_tokens
+        with get_telemetry().observation(
+            f"llm.{self.model}",
+            as_type="generation",
+            model=self.model,
+            input=messages,
+            metadata={"base_url": self.base_url, "stream": stream, "sdk": "openai"},
+        ) as generation:
+            response = self._client.chat.completions.create(**request)
 
-        if stream:
-            content = ""
-            for chunk in response:
-                delta = ""
-                if chunk.choices:
-                    delta = chunk.choices[0].delta.content or ""
-                if delta:
-                    content += delta
-                    if on_token:
-                        on_token(delta)
+            if stream:
+                content = ""
+                for chunk in response:
+                    delta = ""
+                    if chunk.choices:
+                        delta = chunk.choices[0].delta.content or ""
+                    if delta:
+                        content += delta
+                        if on_token:
+                            on_token(delta)
+            else:
+                content = response.choices[0].message.content or ""
+                if response.usage:
+                    self.total_prompt_tokens += response.usage.prompt_tokens or 0
+                    self.total_completion_tokens += response.usage.completion_tokens or 0
+            generation.update(
+                output=content,
+                usage_details={
+                    "input": self.total_prompt_tokens - prompt_before,
+                    "output": self.total_completion_tokens - completion_before,
+                },
+            )
             return content
-
-        content = response.choices[0].message.content or ""
-        if response.usage:
-            self.total_prompt_tokens += response.usage.prompt_tokens or 0
-            self.total_completion_tokens += response.usage.completion_tokens or 0
-        return content
 
 
 def create_llm_client(
